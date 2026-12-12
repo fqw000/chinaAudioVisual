@@ -276,3 +276,22 @@ node src/cnav-probe.js --export out
 沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `200 m3u8`、点播 `206 video/mp4`，魔数正确即视为可播。
 
 沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `206 video/mp2t`、点播 `206 video/mp4`，魔数正确即视为可播。
+
+---
+
+## 播放列表 vs 请求时现签（Stremio addon）
+
+上面 `--export` 导出的 `out/*.m3u8` 是**快照**，auth_key/sign 会过期。若要在点播时现签（不过期），`stremio/` addon 用同样的 curl 原理做两件事：
+
+```bash
+# 直播：点播时现调调度接口，拿带新 auth_key 的直链（只需 sign 头，不要 token）
+SIGN=$(python3 src/cn_sign.py --file geHuaLive)
+curl -sS -L 'https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27748' \
+  -H 'User-Agent: VLC/3.0.20' -H "sign: $SIGN" -H 'version: 1.1.4'
+# → 302 → http://audiovisual.vsd.gehua.net.cn/live/CCTV1HD_1200.m3u8?...auth_key=<新时刻>
+
+# 影视：拿无 sign 的 baseUrl，用当前毫秒现算 ?sign=（零网络）
+python3 src/cn_sign.py --vod '9455e75e...-hd.mp4'   # → 新的 sign，拼到 ?sign=
+```
+
+addon 把这两个结果作为 Stremio `stream` 返回给播放器，播放器从自己 IP 拉流。出口 IP 实测与部署见 [07-Stremio-Addon-现签方案](07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](../stremio/README.md)。

@@ -18,14 +18,23 @@ china-audiovisual-protocol/
 │   ├── 03-curl验证示例.md          各接口与播放地址的可复制 curl + 失败对照实验
 │   ├── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
 │   ├── 05-直播403诊断与App抓包协作.md  gehua UA 子串黑名单(已实证) + 完整UA清单 + aptv配置 + APK UA来源
-│   └── 06-认证时效与免刷新机制.md  token/sign/auth_key 时效层级 + 为何App不卡而列表会过期
+│   ├── 06-认证时效与免刷新机制.md  token/sign/auth_key 时效层级 + 为何App不卡而列表会过期
+│   └── 07-Stremio-Addon-现签方案.md  请求时现签(根治过期) + 出口IP实测 + 云/本地/nuvio部署
 ├── .github/workflows/
 │   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
 ├── src/                           核心实现（可运行代码）
 │   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）
 │   ├── cn_sign.py                 sign 生成工具（Python / pycryptodome）
 │   ├── cnav_probe.py              API 探针 + 游客 token 自助申请
-│   └── cnav_token.py              token 缓存与管理
+│   ├── cnav_token.py              token 缓存与管理
+│   └── update_readme_status.py    workflow 用：更新 README 状态表
+├── stremio/                       Stremio addon：点播时现签地址（应对短时效，实验性）
+│   ├── addon.js / api/index.js / cf-worker.js   本地 / Vercel / CF Workers 三个入口
+│   ├── lib/                       签名核心（node:crypto 版 + 纯 JS AES 版）
+│   ├── build-catalog.js           从 out/ 生成目录（可选补直播 code）
+│   ├── catalog.json               132 直播 + 9832 影视目录
+│   ├── selftest.js                离线自检 11/11
+│   └── README.md / vercel.json / wrangler.toml   部署说明与配置
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
 │   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
@@ -66,6 +75,8 @@ china-audiovisual-protocol/
 | 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
 | 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
 | **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/live.m3u8` + 分组的 vod 列表 |
+| **Stremio addon 自检** | `node stremio/selftest.js` |
+| **启动 Stremio addon** | `node stremio/build-catalog.js --fetch-codes && node stremio/addon.js` → Stremio 添加 `http://127.0.0.1:7000/manifest.json` |
 
 > 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
 
@@ -99,6 +110,16 @@ china-audiovisual-protocol/
 - **自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交，避免 auth_key/sign 过期。也可在 Actions 页面手动触发。
 
 > ⚠️ **直播 UA 限制（已实证解决）**：gehua CDN 用 Tengine UA **子串黑名单**（大小写不敏感）——UA 含 `mozilla`/`chrome`/`lavf`/`go-http-client`/`tivimate` 任一子串即 403，其余放行。实测 28 个 UA：**21 可用**（aliplayer 任意变体、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe 不含 Lavf、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、空 UA…），7 被拒（浏览器、`Lavf/`、Go-http-client、TiviMate、ExoPlayer）。**用户已在 aptv 配置 UA 后成功播放**。推荐配置值（App 抓包原值，200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`，或直接填 `VLC/3.0.20`。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的 aliplayer UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
+
+### Stremio addon：点播时现签（根治静态列表过期）
+
+静态 `out/*.m3u8` 是快照、会过期；`stremio/` 下是**在用户点播那一刻现签/现取地址**的 addon，永不"过期"：
+
+- **影视**：addon 存无 sign 的 baseUrl，点播时用当前毫秒现算 `?sign=`（纯 AES，**零网络**）；
+- **直播**：点播时现调 `/storage/geHuaLive?code=X` 拿带新 `auth_key` 的 CDN 直链，只访问 `api.chinaaudiovisual.cn`；
+- **拉流由播放器从用户自己的 IP 完成**，不经 addon。三个运行入口功能等价：本地 `addon.js` / Vercel `api/index.js` / Cloudflare Workers `cf-worker.js`。
+
+**出口 IP 实测结论**：以荷兰阿姆斯特丹云出口（AS139341）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口可达，云端 addon 可行；CDN 直链的跨境探测失败属测试通道假象（HTTP→HTTPS 升级 / Cloudflare 源站策略），且 addon 本就不从自己出口拉流，不构成障碍。两个边界：`getVisitor` 按出口 IP 限流（故运行期不签号）、播放器需配可用 UA。若自建云出口仍被拒，可**本地部署**或改用 **nuvio provider**（现签逻辑放用户侧）。完整方法与判读见 [docs/07](docs/07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](stremio/README.md)。
 
 **全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每 2 小时刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后几十分钟到期，vod 按 +6h 保守估计。**当前快照见 out/ 下文件头。**
 
@@ -150,6 +171,9 @@ china-audiovisual-protocol/
 2. **[02 · 认证体系：从分析到实现](docs/02-认证体系-从分析到实现.md)** —— sign/token/CDN 防盗链的原理、攻坚过程与代码落地。
 3. **[03 · curl 验证示例](docs/03-curl验证示例.md)** —— 各接口与播放地址的可复制 curl、失败对照实验、批量验证。
 4. **[04 · 维护指南](docs/04-维护指南.md)** —— 接口维护、认证体系维护、播放链路维护。
+5. **[05 · 直播 403 诊断与 App 抓包协作](docs/05-直播403诊断与App抓包协作.md)** —— gehua UA 子串黑名单（已实证）+ 完整 UA 清单 + aptv 配置 + APK UA 来源。
+6. **[06 · 认证时效与免刷新机制](docs/06-认证时效与免刷新机制.md)** —— token/sign/auth_key 时效层级 + 为何 App 不卡而静态列表会过期。
+7. **[07 · Stremio Addon 现签方案](docs/07-Stremio-Addon-现签方案.md)** —— 出口 IP 实测、请求时现签、云/本地/nuvio 部署。
 
 ---
 

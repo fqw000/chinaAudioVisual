@@ -1,0 +1,113 @@
+# 07 · Stremio Addon：请求时现签（含出口 IP 实测）
+
+> 问题：静态 `out/*.m3u8` 快照会过期（直播 auth_key 几十分钟、vod sign 数小时，见 [06](06-认证时效与免刷新机制.md)）。
+> 方案：做成 Stremio addon，在用户点播的那一刻现签/现取新鉴权地址；把 App 的「现取」逻辑搬到服务端。
+> 本文记录**出口 IP 可达性实测**、架构决策、部署选项与降级路径。实现见 [`stremio/`](../stremio/README.md)。
+
+## 1. 结论先行
+
+1. **技术可行**：云端 addon 只依赖 `api.chinaaudiovisual.cn`（实测云端出口可达）+ 本地 AES 计算；真正的拉流由 Stremio 播放器从**用户自己的 IP** 完成，不经 addon。因此「云出口能不能播 CDN」不影响方案成立。
+2. **云端出口实测**：以荷兰阿姆斯特丹 `AS139341`（CF/Vercel 类云出口）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口开放。
+3. **两个必须记住的边界**：
+   - `getVisitor` 按出口 IP 限流 → addon **不在运行期签号**，token 仅在构建目录时一次性注入；
+   - gehua CDN 有 UA 子串黑名单 → 播放器端要配可用 UA（见 [05](05-直播403诊断与App抓包协作.md)），addon 侧用白名单 UA 只为保证调度成功。
+4. **降级**：若自建云端出口仍被 API 拒绝，改**本地部署**（家宽出口最稳）或 **nuvio provider**（把现签逻辑放客户端侧）。
+
+## 2. 出口 IP 可达性实测（2026-12-12）
+
+### 2.1 方法
+
+| 环节 | 手段 | 出口 |
+| --- | --- | --- |
+| 本机（对照基线） | `curl` 直连 | 南京腾讯云 `43.137.18.98` / `175.27.231.158`（AS45090，境内） |
+| 云端出口样本 | 内置 fetch 抓取 `ipinfo.io` | 阿姆斯特丹 `43.175.185.154`（AS139341，海外云） |
+| CDN 跨境探测 | 云代理转发 HTTP 直链 | Cloudflare 725 系列，结论见 §2.4 |
+
+### 2.2 DNS / 网络画像
+
+| 域名 | 解析 | 说明 |
+| --- | --- | --- |
+| `api.chinaaudiovisual.cn` | `123.56.67.54` 单 IP | 阿里云，`acw_tc` WAF Cookie |
+| `vod.chinaaudiovisual.cn` | `61.164.147.34~41` | 阿里云 VOD 多线 |
+| `audiovisual.vsd.gehua.net.cn` | 16 个 ISP IP | gehua 多线 CDN，HTTP，Tengine |
+
+### 2.3 API 域名：云端出口可达 ✅
+
+| 从 | 请求 | 结果 |
+| --- | --- | --- |
+| 阿姆斯特丹云出口 | `GET /dictionary/getList?version=1.1.4`（免鉴权探针） | `{"code":0,"success":true}` |
+| 南京（本机） | 同上 | `HTTP/2 200`，`set-cookie: acw_tc=…` |
+
+判读：API 网关对海外云出口**不封锁**。addon 部署到 CF/Vercel 后，运行期调用 `api.chinaaudiovisual.cn` 的调度/签名接口在可达性上没问题。
+
+> 注意：`getVisitor`（签发 token）实测按**出口 IP 计数建号**，同 IP 高频调用会偶发 `code:0 但 success:false, data:"错误"`（见 [01](01-接口明细.md) B.1）。共享云出口 IP 上这一风险更高——所以 addon 设计成**运行期不调用 getVisitor**，token 只在离线构建目录时用一次。
+
+### 2.4 CDN 直链：云端探测失败，但不影响方案 ❌（且无关）
+
+| 从 | 目标 | 结果 |
+| --- | --- | --- |
+| 内置 fetch | `http://audiovisual.vsd.gehua.net.cn/.../CCTV1HD_1200.m3u8?auth_key=…` | `502 Bad Gateway`（工具强制 HTTP→HTTPS 升级，gehua 无 HTTPS → 测试假象） |
+| 云代理(allorigins) | 同上 | `522 connection timeout`（源站对 Cloudflare 出口握手超时/防火墙） |
+
+判读：这两条都是**测试通道的假象/限制**（协议升级、代理源站策略），不能据此断言真实云函数出口不可达。更重要的是——**addon 从来不从自己的出口拉这条流**：
+
+- addon 只做两件事：① 调 `api.chinaaudiovisual.cn/storage/geHuaLive?code=X` 拿新直链；② 把直链返回给 Stremio。
+- 播放器（Kodi/Stremio/VLC）在自己的网络里拉 CDN 流；用户在哪（通常在境内），体验就跟现在用 VLC 播一样。
+
+所以 §2.4 的失败**不构成部署障碍**。
+
+## 3. 架构：现签替换静态快照
+
+```
+Stremio 客户端
+   │ ① 点播 → GET /stream/movie/<id>.json   或   /stream/tv/<id>.json
+   ▼
+Addon（云 / 本地）
+   │ 影视：baseUrl + 现算 ?sign=（AES-256-ECB，纯计算，0 网络）
+   │ 直播：GET api…/storage/geHuaLive?code=X（带 signFile 头）→ 302 → 新 auth_key 直链
+   ▼
+返回 { streams:[{url}] }  ← 永远是新地址，不存在"过期"
+   │
+   ▼
+播放器用【用户自己的 IP + 可用 UA】拉流 → CDN（不经 addon）
+```
+
+与静态列表的本质区别：静态列表把 auth_key/sign **固化成文本**（必然过期）；addon 把这些参数的生产放在**点播当下**（永远新鲜）。这正是 [06 §3](06-认证时效与免刷新机制.md) 里 App 不卡的同一机制。
+
+### 3.1 为什么影视是「零网络现签」
+
+vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段>"}))`。addon 存的是**去掉 sign 的 baseUrl**，点播时用当前毫秒重算：`vodStreamUrl()`（[cnav-core.js](../stremio/lib/cnav-core.js)）。
+实测：同一 id 两次请求得到不同 URL，解密 sign 明文 `time` 递增约 2 秒，新 URL `Range: 0-1023` 返回 `206 video/mp4`。**完全不访问 China 网络**。
+
+### 3.2 为什么直播只需一次轻量调度
+
+`/storage/geHuaLive?code=X` 只要 `sign` 头（不要 token），返回 302 到带新 `auth_key` 的 CDN m3u8。addon 现调现返，实测返回的新直链 `auth_key` 到期时刻为「当前 + 几十分钟」，m3u8 `200`、首片可拼可播。
+
+### 3.3 catalog 的 code 从哪来
+
+`build-catalog.js` 从 `out/*.m3u8` 生成目录；`--fetch-codes`（需 token）或 `--probe out.json` 补齐直播频道的 `code`。当前目录：132 直播（45 条有 code 可现取）/ 9832 影视。无 code 的频道回退到带 auth_key 的静态地址（会过期，返回里如实标注）。
+
+## 4. 部署选项
+
+| 方案 | 出口 | 适用 | 关键点 |
+| --- | --- | --- | --- |
+| **本地 Node**（推荐起步） | 家宽/手机 IP | 个人使用、最稳 | `node stremio/addon.js`，Stremio 加 `http://127.0.0.1:7000/manifest.json` |
+| **Vercel** | 海外云出口 | 想公网可访问 | `api/index.js` + `vercel.json`；API 出口实测可达 |
+| **Cloudflare Workers** | 海外云出口 | 边缘、低延迟 | `cf-worker.js` + 纯 JS AES（无 node:crypto）；catalog 打包或放 KV |
+| **nuvio provider / 客户端现签** | 用户侧 | 云出口被拒时 | addon 只返回 baseUrl，现签逻辑移植到 provider 运行时 |
+
+三个运行入口功能等价（manifest/catalog/stream/health），签名实现两份但已校验逐字节一致（`node:crypto` ↔ 纯 JS AES，含中文文件名 4/4 一致）。
+
+## 5. 验证清单（部署后）
+
+1. `GET /manifest.json` 返回 3 catalog（tv/movie/series）。
+2. `GET /health` 回显出口 IP，确认是云出口还是本地出口。
+3. `GET /stream/movie/<id>.json` 两次 URL 不同（现签生效）；拿 URL `Range: 0-1023` 应 `206`。
+4. `GET /stream/tv/<有code的id>.json` 返回的 `auth_key` 到期时刻应为「刚刚之后」。
+5. 播放器侧配置可用 UA（见 [05](05-直播403诊断与App抓包协作.md)），否则 gehua 直播 403。
+
+## 6. 边界与合规
+
+- addon 不缓存、不持久化用户数据；token 仅在离线构建时使用，不写进云函数环境变量也能运行（只是直播无 code）。
+- 本项目仅用于协议兼容性与安全评估，不用于绕过鉴权、批量爬取或未经授权访问。
+- 认证时效的底层分析见 [06](06-认证时效与免刷新机制.md)；实现与部署见 [`stremio/README.md`](../stremio/README.md)。
