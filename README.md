@@ -25,10 +25,11 @@ china-audiovisual-protocol/
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
 │   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
-├── out/                           --export 生成的本地播放列表（运行时产物，gitignore）
+├── out/                           --export 生成的本地播放列表（已提交，含时效地址，见下方说明）
 │   ├── live.m3u8                  直播完整 m3u8 直链（可持续播放）
 │   ├── vod.m3u8                   影视全量 vod 直链
 │   └── 说明.txt                   生成时间与 403 排查提示
+│   （注：地址含真实 auth_key，有时效；本仓库为私有，按需提交快照，过期重跑 --export）
 └── research/tools/                分析工具（Frida hook / 脱壳 / 取证）
     ├── crypto_hook.js             hook SecretKeySpec + Cipher，抓 sign 密钥与明文
     ├── ssl_probe.js               hook SSL_write/read，TLS 层明文探针
