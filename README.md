@@ -1,0 +1,111 @@
+# 中国视听 App · 接口与认证协议研究
+
+> 国家广播电视总局官方客户端「中国视听」（`com.prc.chinaaudiovisual.app`）的 HTTP 接口、认证体系与播放链路的协议研究与自检工具集。
+> 分析基于 APK 静态逆向 + Frida 动态 hook + 抓包 + 服务端黑盒验证，结论均可复现。
+> **用途**：协议研究、兼容性验证与安全评估；不用于绕过鉴权、批量爬取或未经授权访问。
+
+---
+
+## 目录结构
+
+```
+china-audiovisual-protocol/
+├── README.md                      本文件：总览 + 快速开始 + 实测基线
+├── .gitignore
+├── docs/
+│   ├── 01-接口明细.md             所有接口：作用/URL/头/认证/参数/响应结构/curl 示例
+│   ├── 02-认证体系-从分析到实现.md  sign + token + CDN 防盗链的分析与代码落地
+│   ├── 03-curl验证示例.md          各接口与播放地址的可复制 curl + 失败对照实验
+│   └── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
+├── src/                           核心实现（可运行代码）
+│   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）
+│   ├── cn_sign.py                 sign 生成工具（Python / pycryptodome）
+│   ├── cnav_probe.py              API 探针 + 游客 token 自助申请
+│   └── cnav_token.py              token 缓存与管理
+├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
+│   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
+│   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
+└── research/tools/                分析工具（Frida hook / 脱壳 / 取证）
+    ├── crypto_hook.js             hook SecretKeySpec + Cipher，抓 sign 密钥与明文
+    ├── ssl_probe.js               hook SSL_write/read，TLS 层明文探针
+    ├── token_probe.js             hook SP/Base64/Cipher，追踪 token 来源
+    ├── dex_dump_v3.js             内存 dex dump（frida 路线）
+    ├── unpack_app.py              内存 dump / frida 脱壳
+    ├── token_forensics.py         本地存储 token 形态取证
+    ├── find_token_on_disk.py      按精确值全盘定位 token
+    ├── trace_token_origin.py      HAR 中 token 首次出现方向判定
+    └── scan_sign_crypto.py        字符串池 / 加密点扫描
+```
+
+---
+
+## 快速开始
+
+按需求选入口：
+
+| 目标 | 命令 |
+| --- | --- |
+| 签名自测（3/3） | `python3 src/cn_sign.py --test` |
+| 脚本离线自检 | `node src/cnav-probe.js --selftest` |
+| 只测认证链路 | `node src/cnav-probe.js --verify-only` |
+| 申请游客 token | `python3 src/cnav_probe.py visitor` |
+| 单板块冒烟 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
+| 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
+| 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
+
+> 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
+
+### 依赖
+
+- `src/cnav-probe.js`：零依赖，Node **18+**（原生 `fetch` / `crypto`）。
+- `src/cn_sign.py` 等 Python 工具：`pycryptodome`（`pip3 install pycryptodome`）。
+- Frida 工具（仅重抓密钥时需要）：ARMv7 + Android 6~9 真机/模拟器，frida-server **≤15.2.2**。
+
+---
+
+## 核心结论速览
+
+| 项 | 结论 |
+| --- | --- |
+| API 主域名 | `https://api.chinaaudiovisual.cn` |
+| 接口总数 | 约 60 个（dex 字符串池提取） |
+| 网络框架 | 阿里 ANet（`anetwork.channel.*`），非 OkHttp |
+| 统一鉴权 | 请求头 `sign` = `Base64(AES-256-ECB("01234567890123450123456789012345", {"time","params","url"}))` |
+| token | `POST /web/user/getVisitor`（空 body）下发的 32B 随机串，44 位 base64，长期有效 |
+| sign 校验 | 无时间窗、不绑设备 → 可重放；`params` 需参数名升序 |
+| CDN 防盗链 | 三套并存：`auth_key`（阿里）、`txSecret/txTime`（腾讯）、自家 `sign` |
+| 403 两大坑 | gehua 分片路径的 `ipcdn,` 前缀被截；Tengine UA 黑名单（`Mozilla/5.0`/`Chrome/`） |
+
+> sign 算法已完整还原并被服务端 `code:0` 闭环验证；token 签发点已定案为 `getVisitor`。详见 [02-认证体系](docs/02-认证体系-从分析到实现.md)。
+
+---
+
+## 实测基线（2026-12-11）
+
+默认矩阵（5 直播 + 5 光影岁月专题 + 6 新视界栏目），全量列表，直播逐条 + 点播同类抽样：
+
+| 项 | 结果 |
+| --- | --- |
+| 网络请求 | 776 次（2xx 632 / 非2xx 144），79.84M，776 条 curl |
+| 接口 | 332 次，329 成功；3 次 500 均在「动画片」第 4 页（服务端该页稳定报错） |
+| 直播 | 204 频道逐条：总台 7/7 · 超高清 4/9 · 卫视 36/36 · 地面 84/150 · 教育台 2/2 |
+| 影视 | 8968 条（电影 4150 / 电视剧 127 / 专题内剧集 4691），1455 集 |
+| 点播播放 | 9053 地址归 15 类，实发 26 次 → vod 23/23、mirror 0/1（1 个服务端 500） |
+| 合计播放 | 230 地址实测（204 直播 + 26 点播），156 可播；14 条 rtmp 跳过 |
+
+剩余直播失败全在 CDN 侧（4K 三家 403、txTime 过期、区域网关 502/504、DNS 失败），与解析/签名无关，详见旧版完整报告或脚本日志「失败归类」。
+
+---
+
+## 文档导航
+
+1. **[01 · 接口明细](docs/01-接口明细.md)** —— 每个接口的作用、完整 URL、请求头、认证信息、必要参数、响应结构与 curl 示例。
+2. **[02 · 认证体系：从分析到实现](docs/02-认证体系-从分析到实现.md)** —— sign/token/CDN 防盗链的原理、攻坚过程与代码落地。
+3. **[03 · curl 验证示例](docs/03-curl验证示例.md)** —— 各接口与播放地址的可复制 curl、失败对照实验、批量验证。
+4. **[04 · 维护指南](docs/04-维护指南.md)** —— 接口维护、认证体系维护、播放链路维护。
+
+---
+
+## 合规声明
+
+本项目对接口的还原与验证用于**协议兼容性研究与安全评估**。文中已指出该认证机制的实际防护价值接近零（弱密钥、无时间窗、可重放、token 可无限申请），可作为厂商侧安全整改输入。请勿用于绕过鉴权、批量爬取或任何未经授权的访问。

@@ -1,0 +1,243 @@
+# 03 · curl 请求验证示例
+
+> 本文给出**可直接复制到命令行**的 curl 示例，覆盖：各业务接口、直播/点播播放地址、认证签发与探测、失败对照实验。
+> 示例参数来自 2026-12-11 抓包。**带时间窗的字段（`auth_key`、`txTime`、vod `?sign=`、`token` 会话）可能已失效**，失效时按 [02-认证体系](02-认证体系-从分析到实现.md) 重新生成或换取。
+> 全量可运行脚本：`examples/curl-all-full.sh`（776 条 curl，按用途编号去重）；样本脚本：`examples/curl-sample.sh`。
+
+---
+
+## 0. 准备工作：现生成 token 与 sign
+
+每次调试前先拿新 token（游客态，权限等同登录态）：
+
+```bash
+# ① 用 cn_sign.py 生成 getVisitor 的空参 sign，申请游客 token
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/web/user/getVisitor' '')
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/web/user/getVisitor' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN"
+# → {"code":0,"success":true,"data":{"token":"<44位>","id":...,"userRank":99}}
+```
+
+把返回的 token 记到 shell 变量（注意值里的 `+ / =` 交给脚本编码，curl 里手填要用 URL 编码 `%2B %2F %3D`）：
+
+```bash
+TOKEN_RAW='<上一步返回的 token 原值>'
+TOKEN=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$TOKEN_RAW")
+```
+
+> 更省事的方式：直接用 `src/cnav_probe.py visitor` 自动申请并落盘，或 `src/cnav-probe.js --verify-only` 自检认证链路。
+
+---
+
+## 1. 认证接口
+
+### 1.1 签发 token（无 token）
+
+```bash
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/web/user/getVisitor' '')
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/web/user/getVisitor' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN"
+```
+
+### 1.2 token 探活
+
+```bash
+P='token='"$TOKEN"'&type=2&version=1.1.3'
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/version/getNewsVersion' "$P")
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/version/getNewsVersion' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+# → {"code":0,"success":true,"data":null}
+```
+
+---
+
+## 2. 业务接口（统一模板）
+
+模板：
+
+```bash
+URL='https://api.chinaaudiovisual.cn/<模块>/<方法>'
+P='<参数按 key 升序，值 URL 编码>&token='"$TOKEN"
+SIGN=$(python3 src/cn_sign.py --api "$URL" "$P")
+curl -sS -X POST "$URL" \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+```
+
+### 2.1 栏目树 `/column/getAllList`
+
+```bash
+P="pid=0&section=1&token=$TOKEN"
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/column/getAllList' "$P")
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/column/getAllList' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+# → {"code":0,"success":true,"data":[{id,pid,title,section,type,...}, ...]}
+```
+
+### 2.2 栏目分页 `/column/getColumnAllPager`
+
+```bash
+P="columnId=36&cursor=0&size=18&token=$TOKEN"
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/column/getColumnAllPager' "$P")
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/column/getColumnAllPager' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+```
+
+### 2.3 专题分页 `/subject/getSubjectPager`
+
+```bash
+P="cursor=0&size=18&subjectId=14406&token=$TOKEN"
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/subject/getSubjectPager' "$P")
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/subject/getSubjectPager' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+```
+
+### 2.4 剧集清单 `/mediaasset/load`
+
+```bash
+P="id=51736&token=$TOKEN"
+SIGN=$(python3 src/cn_sign.py --api 'https://api.chinaaudiovisual.cn/mediaasset/load' "$P")
+curl -sS -X POST 'https://api.chinaaudiovisual.cn/mediaasset/load' \
+  -H 'Content-Type: application/x-www-form-urlencoded; charset=utf-8' \
+  -H 'Accept: */*' -H 'headers: 1.1.3' -H "sign: $SIGN" --data-raw "$P"
+```
+
+### 2.5 数据字典 `/dictionary/getList`（免 token）
+
+```bash
+curl -sS 'https://api.chinaaudiovisual.cn/dictionary/getList?version=1.1.4' \
+  -H 'version: 1.1.4'
+# → {"code":0,"data":[...],"success":true}
+```
+
+---
+
+## 3. 播放地址验证
+
+### 3.1 直播 · 自家调度 `/storage/geHuaLive`（第 1 跳，返回 m3u8）
+
+```bash
+SIGN=$(python3 src/cn_sign.py --file geHuaLive)
+curl -sS -L -X GET 'https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27748' \
+  -H 'User-Agent: cnav-probe/2.0 (+node)' -H "sign: $SIGN"
+# → #EXTM3U ... ipcdn,CCTV1SD_1200K/299/500/671.ts?auth_key=...
+```
+
+### 3.1.2 第 2 跳 · gehua CDN 分片（关键是保留 `ipcdn,`）
+
+```bash
+# URL 必须原样保留 m3u8 里的 ipcdn, 前缀，auth_key 用 m3u8 给的原值
+curl -sS -L -X GET \
+  'http://audiovisual.vsd.gehua.net.cn/live/ipcdn,CCTV1SD_1200K/299/500/671.ts?auth_key=1797005892-0-0-8f09be637b946250c296119782270a20' \
+  -H 'User-Agent: cnav-probe/2.0 (+node)' -H 'Range: bytes=0-2047' \
+  -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n'
+# → 206 video/mp2t（剥掉 ipcdn, 会 403）
+```
+
+### 3.2 点播直连 vod（query sign）
+
+```bash
+# 把 <末段文件名> 换成 playInfos[].playURL 的末段
+VODFILE='9455e75ecc164c639e44a9909e3a38a1-8e2e4f2d890a5e536eef85c474110b14-hd.mp4'
+# 生成 vod sign（明文 {"time","ip":"","vodFile":"<末段>"}），再 URL 编码塞进 query
+VSIGN_RAW=$(python3 src/cn_sign.py --vod "$VODFILE" '')
+VSIGN=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$VSIGN_RAW")
+curl -sS -L -X GET \
+  "https://vod.chinaaudiovisual.cn/a06f3aa8539171efb6d41776b3ce0102/${VODFILE}?sign=${VSIGN}" \
+  -H 'User-Agent: cnav-probe/2.0 (+node)' -H 'Range: bytes=0-1023' \
+  -o /dev/null -w '%{http_code} %{content_type}\n'
+# → 206 + ftypisom
+```
+
+> 现成的完整 vod curl（含已编码的正确 sign）见 `examples/curl-all-full.sh` 中 `[⑧ 播放 · 直连] vod 直连探测` 段，可直接复制复跑。
+
+### 3.3 点播镜像 `/storage/video/<id>.mp4`
+
+```bash
+curl -sS -L -X GET \
+  -H "sign: $(python3 src/cn_sign.py --file 467e2df6ba5240f2b4220d45682ae69a.mp4)" \
+  -H 'User-Agent: cnav-probe/2.0 (+node)' -H 'Range: bytes=0-1023' \
+  'https://api.chinaaudiovisual.cn/storage/video/467e2df6ba5240f2b4220d45682ae69a.mp4' \
+  -o /dev/null -w '%{http_code} %{content_type}\n'
+# → 206 Partial Content
+```
+
+---
+
+## 4. 失败对照实验（定位 403）
+
+### 4.1 路径变体：`ipcdn,` 前缀
+
+同一 `auth_key`，两种写法对照（结论：必须保留 `ipcdn,`）：
+
+```bash
+# ✅ 正确：保留 ipcdn,
+curl -sS -o /dev/null -w '%{http_code}\n' \
+ 'http://audiovisual.vsd.gehua.net.cn/live/ipcdn,CCTV1SD_1200K/299/499/859.ts?auth_key=1797001010-0-0-d6983986ff836f923d31127cdba18af5'
+# 200 / 206
+
+# ❌ 错误：剥掉前缀
+curl -sS -o /dev/null -w '%{http_code}\n' \
+ 'http://audiovisual.vsd.gehua.net.cn/live/CCTV1SD_1200K/299/499/859.ts?auth_key=1797001010-0-0-d6983986ff836f923d31127cdba18af5'
+# 403
+```
+
+### 4.2 UA 黑名单对照
+
+```bash
+URL='https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27748'
+SG=$(python3 src/cn_sign.py --file geHuaLive)
+
+# ✅ 白名单 UA
+curl -sS -o /dev/null -w 'probe=%{http_code}\n' "$URL" -H "sign: $SG" -H 'User-Agent: cnav-probe/2.0 (+node)'
+
+# ❌ 浏览器 UA → 命中 UA ACL 黑名单
+curl -sS -o /dev/null -w 'app=%{http_code}\n' "$URL" \
+  -H "sign: $SG" \
+  -H 'User-Agent: Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Chrome/116.0.0.0 Mobile Safari/537.36'
+# probe=200  app=403  → 错误页含 "denied by UA ACL = blacklist"
+```
+
+> 一键复现：`node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app`（默认 `--play-ua probe`）。
+
+### 4.3 服务端双问号修正
+
+```bash
+# ❌ 服务端返回的地址含两个 ?，直接请求 500
+curl -sS -o /dev/null -w '%{http_code}\n' '...geHuaLive?code=27744?txSecret=...'
+# ✅ 第二个 ? 改 & 后正常
+curl -sS -o /dev/null -w '%{http_code}\n' '...geHuaLive?code=27744&txSecret=...'
+```
+
+---
+
+## 5. 批量验证脚本用法
+
+```bash
+# 全量 curl（776 条，二进制媒体会输出到 stdout，建议加 -o /dev/null -w）
+bash examples/curl-all-full.sh | head
+
+# 只看状态码（改造示例）
+sed "s#curl -sS#curl -sS -o /dev/null -w '%{http_code} %{content_type}\\n'#" \
+  examples/curl-sample.sh | bash | head
+```
+
+脚本头部自带用途编号注释（如 `# 0013. [⑦ 播放 · HLS] 直播 HLS 第 1 跳`），便于定位。
+
+---
+
+## 6. 验证清单（checklist）
+
+| 目标 | 期望 | 命令 |
+| --- | --- | --- |
+| 签名自测通过 | 3/3 | `python3 src/cn_sign.py --test` |
+| 脚本自检（离线） | 签名/curl 生成一致 | `node src/cnav-probe.js --selftest` |
+| 认证链路 | token 可用 + 签发兜底 | `node src/cnav-probe.js --verify-only` |
+| 单板块冒烟 | 列表+播放 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
+| 全量基线 | 776 请求 | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |

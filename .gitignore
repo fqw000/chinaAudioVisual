@@ -1,0 +1,40 @@
+# 凭证与缓存（绝不提交）
+*.token
+.cnav_token.json
+~/.cnav_token.json
+token.txt
+*.har
+*.har.zip
+*.chlsj
+*.saz
+
+# 抓包/脱壳产物（含隐私，体积大）
+*.dex
+*.dex.zip
+*.apk
+appdata.tar
+*.pcap
+
+# 运行时输出
+*.log
+out.json
+reqs.sh
+cnav-probe-*.json
+cnav-probe-*.log
+cnav-probe-*-reqs.sh
+cnav-probe-requests.sh
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# 编辑器 / 系统
+.DS_Store
+*.swp
+.idea/
+.vscode/
