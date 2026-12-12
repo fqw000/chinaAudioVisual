@@ -25,7 +25,8 @@ let catalog = { version: 2, counts: {}, catalogs: [], items: [] };
 function loadCatalog() {
   try {
     catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    console.log(`[catalog] v${catalog.version} 载入 ${catalog.counts.items} series / ${catalog.counts.videos} 视频 · ${catalog.counts.catalogs} 栏目`);
+    const en = catalog.enrichInfo ? ` · 富化 ${catalog.enrichInfo.itemsWithEnrich} 条(${catalog.enrichInfo.source})` : ' · 未富化(占位图)';
+    console.log(`[catalog] v${catalog.version} 载入 ${catalog.counts.items} items / ${catalog.counts.videos} 视频 · ${catalog.counts.catalogs} 栏目${en}`);
   } catch (e) {
     console.error(`[catalog] 载入失败 ${catalogPath}: ${e.message}；请先跑 build-catalog.js`);
   }

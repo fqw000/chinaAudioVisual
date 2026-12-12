@@ -224,21 +224,22 @@ curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E
 
 ---
 
-## 6. meta 数据的边界：为什么补不全海报/简介
+## 6. meta 数据的边界：哪些能补、哪些补不全
 
-原始 API 的列表项字段（实测 `cnav-probe-full.json`）：
+原始 API 的**精简列表项**字段（探针 `list` 提取，实测 `cnav-probe-full.json`）：
 
 ```json
 { "i": 1, "name": "《林海雪原》高清修复版", "kind": "电影",
   "eps": 1, "dur": "1:56:34", "size": "8.40G", "group": "—" }
 ```
 
-- **有**：`name`（标题）、`kind`（电影/电视剧/剧集）、`eps`（集数）、`dur`（时长）、`size`（大小）、`group`（专题）。
-- **没有**：海报、背景图、简介正文、年份、演员、导演、评分、逐集缩略图。
+- **精简列表有**：`name`（标题）、`kind`（电影/电视剧/剧集）、`eps`（集数）、`dur`（时长）、`size`（大小）、`group`（专题）。
+- **精简列表没有**：海报、简介正文、年份、演员、导演、评分、逐集缩略图。
+- **但原始响应里有**：影片/频道对象带真实封面 `cover` 字段（如 `《林海雪原》高清修复版` 的 `1596*1074*...png`，`curl -L` 实测 `200 image/png`）——此前只看精简 `list` 漏掉了，已纠正。
 
-因此本 addon 的 meta **只补数据源存在或可安全生成/派生的字段**，不编造演职员与剧情。占位海报是「按名称生成的 SVG」，明确不是真实封面。
+因此本 addon 的 meta **只补数据源存在或可安全生成/派生的字段**，不编造演职员与剧情。无富化时占位海报是「按名称生成的 SVG」，明确不是真实封面。
 
-**真实海报/简介/年份/评分/logo 的补全见 [docs/09](09-Meta富化方案-IMDb与TMDB.md)**：`enrich-meta.js` 在构建期用 TMDB 中文接口（主）+ IMDb（降级）+ 置信度过滤，产出 `catalog.enriched.json`，入口优先加载，`handler.js` 的 `metaPreview`/`metaDetail` 会优先使用其 `enrich` 字段，缺失时自动回退到上述占位方案。关键结论：**TMDB API key 是硬前提；无 key 时对本数据源（大量中文栏目片）IMDb 降级路径几乎零产出，且错误匹配会被置信度阈值拦截，不会污染 meta**。
+**真实海报/简介/年份/评分/logo 的补全见 [docs/09](09-Meta富化方案-IMDb与TMDB.md)**：`enrich-meta.js` 三层合并——① 底层原生封面（真实图，无需 key，来自原始响应 `cover`）作图片兜底；② TMDB 中文接口补文字 meta（简介/年份/评分/logo，需 key，内置公开测试 key 可验证）；③ IMDb 低置信降级。置信度过滤防错误匹配，产出 `catalog.enriched.json`，入口优先加载，`handler.js` 的 `metaPreview`/`metaDetail` 优先使用其 `enrich` 字段，缺失时自动回退占位。关键结论：**底层封面无需 key 即可用于真实图；TMDB key 仅文字 meta 需要**。
 
 ---
 
@@ -272,7 +273,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json
 # 若要用 API 现取直播 code（需缓存 token）：
 # node stremio/build-catalog.js --token "$TOKEN" --fetch-codes
 
-# 2) 自检（31/31）
+# 2) 自检（33/33）
 node stremio/selftest.js
 
 # 3) 启动

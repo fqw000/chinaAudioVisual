@@ -35,7 +35,7 @@ china-audiovisual-protocol/
 │   ├── lib/cnav-core.js / aes-js.js   签名核心（node:crypto 版 + 纯 JS AES 版）
 │   ├── build-catalog.js           从 out/+探针生成目录 v3（直播 movie 平铺 + 影视展开 series）
 │   ├── catalog.json               9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
-│   ├── selftest.js                离线自检 31/31
+│   ├── selftest.js                离线自检 33/33
 │   └── README.md / vercel.json / wrangler.toml   部署说明与配置
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）

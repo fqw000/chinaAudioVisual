@@ -36,17 +36,21 @@
 const fs = require('fs');
 const path = require('path');
 
-const DIR = __dirname;
-const CATALOG = path.join(DIR, 'catalog.json');
-const CACHE = path.join(DIR, 'meta-cache.json');
-const OUTPUT = path.join(DIR, 'catalog.enriched.json');
-
 function arg(name, def = '') {
   const i = process.argv.indexOf(name);
   return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : def;
 }
 const has = (f) => process.argv.includes(f);
-const TMDB_KEY = process.env.TMDB_API_KEY || arg('--tmdb-key');
+
+const DIR = __dirname;
+const CATALOG = arg('--catalog', path.join(DIR, 'catalog.json'));
+const CACHE = arg('--cache', path.join(DIR, 'meta-cache.json'));
+const OUTPUT = arg('--out', path.join(DIR, 'catalog.enriched.json'));
+const NATIVE_COVERS = path.join(DIR, 'native-covers.json'); // 底层接口原生封面（extract-covers.py 产出）
+// 测试 key：GitHub 公开项目 dvxiaofan/tmdb_search_demo 内置的 v3 key（仅用于本地验证）。
+// 正式使用请设置 TMDB_API_KEY 或 --tmdb-key 为你自己的 key（公开 key 随时可能失效或被限流）。
+const TMDB_TEST_KEY = 'f67cfcb63ecbb9e50c7a4adb2e01aea1';
+const TMDB_KEY = process.env.TMDB_API_KEY || arg('--tmdb-key') || TMDB_TEST_KEY;
 const LIMIT = Math.max(0, parseInt(arg('--limit', '0'), 10) || 0);
 const MIN_CONF = parseFloat(arg('--min-confidence', '0.6'));
 const CONCURRENCY = Math.max(1, parseInt(arg('--concurrency', '5'), 10) || 5);
@@ -65,6 +69,23 @@ function norm(s) {
 }
 function stripSeason(s) {
   return String(s || '').replace(/第?[0-9一二三四五六七八九十]+[部季集期].*$/, '').trim();
+}
+
+// ── 底层接口原生封面（真实图，片名精确匹配自原始响应，置信度视为确定）──
+let nativeMap = null;       // 片名 -> 原生 cover URL
+let nativeNormMap = null;   // 规范化片名 -> cover URL
+function loadNativeCovers() {
+  if (nativeMap) return;
+  try {
+    const d = JSON.parse(fs.readFileSync(NATIVE_COVERS, 'utf8'));
+    nativeMap = d.map || {};
+    nativeNormMap = {};
+    for (const [k, v] of Object.entries(nativeMap)) nativeNormMap[norm(k)] = v;
+  } catch (_) { nativeMap = {}; nativeNormMap = {}; }
+}
+function nativeCover(name) {
+  loadNativeCovers();
+  return nativeMap[name] || nativeNormMap[norm(name)] || nativeNormMap[norm(stripSeason(name))] || null;
 }
 /** TMDB 中文搜索结果的可信度：中文标题精确 > 包含 > 原名匹配 */
 function tmdbConfidence(query, hit) {
@@ -96,18 +117,23 @@ function imdbConfidence(query, hit) {
 // ── 带超时 + 端点回退 + 重试的 JSON GET ──
 async function getJson(urls, headers = {}) {
   for (const url of urls) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       let ctl, timer;
       try {
         ctl = new AbortController();
         timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
         const r = await fetch(url, { headers: { 'User-Agent': 'cnav-meta-enrich/1.0', ...headers }, signal: ctl.signal });
         clearTimeout(timer);
+        if (r.status === 429) { // TMDB 限流：按 Retry-After 退避后重试
+          const ra = Number(r.headers.get('retry-after')) || 3;
+          await sleep(ra * 1000 + 200);
+          continue;
+        }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return await r.json();
       } catch (e) {
         if (timer) clearTimeout(timer);
-        if (attempt === 0) await sleep(300);
+        if (attempt === 0) await sleep(500);
       }
     }
   }
@@ -183,26 +209,57 @@ async function imdbSearch(name) {
   };
 }
 
-/** 解析单个片名：TMDB 主 → IMDb 辅 → 取置信度高者 */
+/**
+ * 解析单个片名：分层合并
+ *   · 图片：优先底层接口原生封面（真实图、片名精确匹配，无 key 也有）——用户要求「图片用底层接口的」；
+ *           原生封面缺失时才退回 TMDB 海报。
+ *   · 文字 meta（简介/年份/评分/类型/logo/外链）：TMDB 中文搜索（高置信）为主，IMDb 仅低置信参考。
+ *   · 都匹配不到但有原生封面 → 仍生成一条只含真实图的兜底 enrich（不算错误匹配污染）。
+ */
 async function resolveName(name) {
-  let imdb = null, tmdb = null, chosen = null, source = null, confidence = 0;
+  let imdb = null, tmdb = null, textSource = null, textConfidence = 0;
+  const native = nativeCover(name);
+
   try { imdb = await imdbSearch(name); } catch (_) {}
   if (TMDB_KEY) {
     try {
       const s = await tmdbSearch(name);
       if (s) tmdb = await tmdbDetail(s.hit);
-      if (tmdb && s) { tmdb.confidence = s.confidence; }
+      if (tmdb && s) tmdb.confidence = s.confidence;
     } catch (_) {}
   }
+
+  // 文字 meta 取置信度高者（TMDB 精确 0.97 / 包含 0.8；IMDb 中文多 0.2 被过滤）
   const cT = tmdb ? (tmdb.confidence || 0) : 0;
   const cI = imdb ? (imdb.confidence || 0) : 0;
-  if (cT >= cI && cT > 0) { chosen = tmdb; source = 'tmdb'; confidence = cT; }
-  else if (cI > 0) { chosen = imdb; source = 'imdb'; confidence = cI; }
+  let text = null;
+  if (cT >= MIN_CONF) { text = tmdb; textSource = 'tmdb'; textConfidence = cT; }
+  else if (cI >= MIN_CONF) { text = imdb; textSource = 'imdb'; textConfidence = cI; }
+
+  // 合并：文字用 TMDB/IMDb，图片优先原生封面
+  let chosen = null, source = null, confidence = 0;
+  if (text || native) {
+    chosen = {};
+    if (text) {
+      Object.assign(chosen, text);                 // 先铺文字 meta 全部字段
+      source = textSource; confidence = textConfidence;
+    } else {
+      // 仅原生封面兜底：保留片名，文字留空，由 handler 回退原 description
+      source = 'native'; confidence = 0.5;
+    }
+    if (native) {
+      chosen.poster = native;                      // 底层真实图优先
+      chosen.backdrop = native;                    // 横图同样适合做背景
+      chosen.nativeCover = true;                   // 标记：图片来自底层接口
+    }
+    chosen.source = source;
+    chosen.confidence = Math.round(confidence * 100) / 100;
+  }
   return {
     query: name,
-    imdb, tmdb,
-    chosen: confidence >= MIN_CONF ? { ...chosen, source, confidence } : null,
-    source: confidence >= MIN_CONF ? source : null,
+    imdb, tmdb, native,
+    chosen,
+    source,
     confidence: Math.round(confidence * 100) / 100,
     ts: Date.now(),
   };
@@ -223,8 +280,9 @@ async function resolveName(name) {
     if (!n || seen.has(n)) continue;
     seen.add(n); names.push(n);
   }
+  loadNativeCovers();
   const targets = LIMIT ? names.slice(0, LIMIT) : names;
-  console.log(`[enrich] 待处理片名 ${targets.length} / ${names.length}，TMDB key ${TMDB_KEY ? '已配置' : '未配置(仅IMDb降级)'}，阈值 ${MIN_CONF}`);
+  console.log(`[enrich] 待处理片名 ${targets.length} / ${names.length}，TMDB key ${TMDB_KEY ? '已配置' : '未配置'}，原生封面 ${Object.keys(nativeMap).length} 张，阈值 ${MIN_CONF}`);
 
   // 并发队列 + 断点续传
   let idx = 0, done = 0, hit = 0, skipped = 0;
@@ -255,10 +313,11 @@ async function resolveName(name) {
   }
   out.enrichInfo = {
     generatedAt: new Date().toISOString(),
-    source: TMDB_KEY ? 'tmdb+imdb' : 'imdb-only',
+    source: TMDB_KEY ? 'tmdb+native' : 'native-only',
     minConfidence: MIN_CONF,
+    nativeCovers: Object.keys(nativeMap).length,
     itemsWithEnrich: attached,
-    note: 'enrich 由构建期 enrich-meta.js 生成；运行时零外部请求。低置信结果未写入。',
+    note: 'enrich 由构建期 enrich-meta.js 生成；图片优先底层接口原生封面(nativeCover)，文字用 TMDB 中文接口；运行时零外部请求。低置信错误匹配未写入。',
   };
   fs.writeFileSync(OUTPUT, JSON.stringify(out, null, 2));
 

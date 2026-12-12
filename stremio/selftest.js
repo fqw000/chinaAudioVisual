@@ -98,6 +98,12 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     ok('enrich 简介/年份/评分/类型', em.description === '中文简介测试' && em.releaseInfo === '2020' && em.imdbRating === '8.5' && em.genres[0] === '剧情');
     ok('enrich IMDb/TMDB 外链', em.links.some((l) => l.url.includes('imdb.com/title/tt1234567')) && em.links.some((l) => l.url.includes('themoviedb.org/tv/999')));
     ok('enrich 逐集缩略图映射', em.videos[0].thumbnail === 'https://image.tmdb.org/t/p/w500/still.jpg' && em.videos[1].thumbnail === null);
+    // native 兜底（只有底层真实封面、无文字 meta）：图片用原生、简介回退原描述
+    const nativeItem = JSON.parse(JSON.stringify(ser));
+    nativeItem.enrich = { source: 'native', confidence: 0.5, poster: 'https://api.chinaaudiovisual.cn/storage/x.png', backdrop: 'https://api.chinaaudiovisual.cn/storage/x.png', nativeCover: true };
+    const nm = H.metaDetail(nativeItem).meta;
+    ok('native 兜底用真实封面图', nm.poster === 'https://api.chinaaudiovisual.cn/storage/x.png');
+    ok('native 无简介回退原描述', nm.description === nativeItem.description);
     // 无 enrich 时回退占位（回归保护）
     ok('无 enrich 回退 SVG 占位', String(md.poster).startsWith('data:image/svg+xml'));
   } else {
