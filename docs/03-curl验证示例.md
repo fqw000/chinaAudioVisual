@@ -266,11 +266,11 @@ node src/cnav-probe.js --export out
 
 **直播一律导出完整 m3u8，不再导出 ts 分片**：`storage/geHuaLive?code=xxx` 带 sign 请求头会 302 跳到完整 CDN m3u8（`auth_key` 内嵌 URL），脚本记录 `masterUrl` 供导出；播放器拉它自己取最新分片，不会因 HLS 窗口滚动而 404。
 
-**文件头时效**：每个列表头部写 `生成时间` 与 `预计失效时间`（剔除陈旧/超长异常值后取主流最早者）。**自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交。
+**文件头时效 + UA 验证**：每个列表头部写 `生成时间` 与 `预计失效时间`（剔除陈旧/超长异常值后取主流最早者）；`live.m3u8` 头部另写明 UA 限制、已验证可播/被拒 UA 清单与 aptv 配置方法。**自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交。
 
 **限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md) 与 [05 · 直播 403 诊断](05-直播403诊断与App抓包协作.md)）：
 1. **时效**：auth_key / sign 过期返回 403，重跑 `--export`（或等 workflow）。
-2. **UA 黑名单**：gehua CDN 拒浏览器内核与 `reqwest`/`ffprobe` UA（IPTVChecker 默认 UA 会中招，本轮 43 条）；VLC/curl/native UA 可播。需在 IPTVChecker 设置里改成 App 白名单 UA——抓 App UA 的 frida/抓包步骤见 docs/05。
+2. **UA 白名单（已实证解决）**：gehua CDN 拒浏览器内核与 `reqwest`/`ffprobe` UA（IPTVChecker 默认 UA 中招，本轮 43 条）；白名单值 `aliplayer(...)`/VLC/curl/mpv 可播。**用户已在 aptv 配置白名单 UA 后成功播放**。配置值（App 抓包原值，实测 200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`。限制在 CDN 服务端、不在 APK——APK 里是阿里云播放器 SDK 拼出的该 UA。
 3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，标 `#EXTVLCOPT:http-header=sign:`，个别播放器不支持——vod 直链才是主力。
 
 沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `200 m3u8`、点播 `206 video/mp4`，魔数正确即视为可播。

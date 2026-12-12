@@ -17,7 +17,7 @@ china-audiovisual-protocol/
 │   ├── 02-认证体系-从分析到实现.md  sign + token + CDN 防盗链的分析与代码落地
 │   ├── 03-curl验证示例.md          各接口与播放地址的可复制 curl + 失败对照实验
 │   ├── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
-│   └── 05-直播403诊断与App抓包协作.md  gehua UA 黑名单诊断 + frida/抓包步骤
+│   └── 05-直播403诊断与App抓包协作.md  gehua UA 白名单(已实证解决) + aptv配置 + APK UA来源 + frida/抓包
 ├── .github/workflows/
 │   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
 ├── src/                           核心实现（可运行代码）
@@ -83,10 +83,10 @@ china-audiovisual-protocol/
 
 - **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到完整 CDN m3u8 直链，脚本记下该最终直链（`masterUrl`），不会因 HLS 窗口滚动而 404。
 - **影视全量 + 分组**：从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条），用服务端原生元数据 `kind`/`group`/栏目名分组——电视剧按剧名（多集合并），电影与纪录片等按所属栏目。分组写成标准 `#EXTGRP:`，IPTVChecker 导出 CSV 的 `Group Name` 列会据此显示分组（不再是 `Unknown Group`）。
-- **文件头写明时效**：`生成时间` + `预计失效时间`。直播 `auth_key` 可精确解析；影视 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。
+- **文件头写明时效 + UA 验证**：`生成时间` + `预计失效时间`；`live.m3u8` 头部另写明 UA 限制、已验证可播 UA、被拒 UA 与 aptv/IPTVChecker 配置方法（测试时先看文件头）。直播 `auth_key` 可精确解析；影视 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。
 - **自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交，避免 auth_key/sign 过期。也可在 Actions 页面手动触发。
 
-> ⚠️ **直播 UA 黑名单**：gehua CDN 用 Tengine UA ACL，只放行 VLC/curl/mpv/native 播放器 UA，拒绝浏览器内核与 `reqwest`/`ffprobe` UA。IPTVChecker 默认 UA 会对其中的 gehua 频道报 403（本轮 43 条），需在 IPTVChecker 设置里改成 App 的白名单 UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)，内含 frida / 抓包步骤。
+> ⚠️ **直播 UA 白名单（已实证解决）**：gehua CDN 用 Tengine UA ACL，只放行 `aliplayer(...)`/VLC/curl/mpv 等白名单 UA，拒绝浏览器内核与 `reqwest`/`ffprobe` UA。**用户已在 aptv 配置白名单 UA 后成功播放**（本轮 43 条 403 即此因）。配置值：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`（App 抓包原值，实测 200）。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的该 UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
 
 **全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每 2 小时刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后几十分钟到期，vod 按 +6h 保守估计。**当前快照见 out/ 下文件头。**
 

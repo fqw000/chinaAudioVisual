@@ -2452,16 +2452,36 @@ function exportPlaylists(ctx, dir) {
   try { fs.mkdirSync(dir, { recursive: true }); }
   catch (e) { LOG.warn(`创建导出目录 ${dir} 失败：${e.message}`); return { live: 0, vod: 0, mirror: 0, ok: false }; }
 
-  const head = (label, n, expStr, expNote) => [
-    '#EXTM3U',
-    `# 中国视听 · ${label} · ${n} 条`,
-    `# 生成时间: ${genStr}`,
-    `# 预计失效时间: ${expStr}  ← ${expNote}`,
-    '# 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可',
-    '# 播放器用 VLC/mpv/PotPlayer；勿用浏览器内核 UA（gehua CDN 有 UA 黑名单）',
-    '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
-    '#',
-  ];
+  const head = (label, n, expStr, expNote) => {
+    // 播放验证说明：gehua 直播 CDN 有 Tengine UA ACL 白名单，IPTVChecker/aptv 需配置 UA
+    // 才能播 gehua 频道（用户已实证）。vod 走阿里云 VOD，不受此限制。
+    const uaNotes = /直播/.test(label) ? [
+      '# ── 播放验证（UA 限制，重要）────────────────────────',
+      '# gehua 直播 CDN 有 UA ACL 白名单：IPTVChecker/aptv 必须配置 UA 才能播 gehua 频道',
+      '# ✅ 已验证可播 UA：aliplayer(...)、VLC/3.x、curl/8.x、mpv、cnav-probe/2.0',
+      '# ❌ 被拒 UA(403)：Go-http-client(reqwest)、ffprobe(Lavf)、Mozilla/5.0、Chrome/',
+      '# App 抓包原值(白名单)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)',
+      '# 配置方法：aptv / IPTVChecker → 设置 → User-Agent，填入上面的 aliplayer 原值即可播',
+      '# 实测(控制变量)：同一新鲜 URL，aliplayer/VLC/curl=200，Go-http-client/ffprobe/Chrome=403',
+      '# ──────────────────────────────────────────────────',
+    ] : [
+      '# ── 播放验证 ──────────────────────────────────────',
+      '# 本文件为阿里云 VOD 直链，不受 gehua UA 白名单限制，VLC/mpv/PotPlayer 直接可播',
+      '# 个别条目 403 多为 sign 时效（见头部预计失效时间），过期重跑 --export 即可',
+      '# 直播频道的 gehua UA 白名单配置说明见 live.m3u8 头部',
+      '# ──────────────────────────────────────────────────',
+    ];
+    return [
+      '#EXTM3U',
+      `# 中国视听 · ${label} · ${n} 条`,
+      `# 生成时间: ${genStr}`,
+      `# 预计失效时间: ${expStr}  ← ${expNote}`,
+      '# 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可',
+      ...uaNotes,
+      '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
+      '#',
+    ];
+  };
 
   // 写带分组的影视条目（#EXTGRP 放在 #EXTINF 前）
   const writeVodEntries = (lines, arr) => {
@@ -2527,6 +2547,13 @@ function exportPlaylists(ctx, dir) {
     '- 电影：来自光影岁月各专题（流金岁月/儿时记忆…），按专题归组（EXTGRP:电影/专题）；',
     '- 栏目：新视界纪录片/体育/文化等，按栏目归组（EXTGRP:栏目/栏目名）；',
     '- IPTVChecker 导出 CSV 的 Group Name 列即读取 #EXTGRP，分组后不再显示 Unknown Group。',
+    '',
+    'UA 限制说明（直播 gehua 频道，已实证）：',
+    '- gehua 直播 CDN 有 Tengine UA ACL 白名单：IPTVChecker/aptv 默认 UA(reqwest/ffprobe) 会 403，配置 UA 后可播；',
+    '- ✅ 已验证可播：aliplayer(...)、VLC/3.x、curl/8.x、mpv、cnav-probe/2.0；',
+    '- ❌ 被拒(403)：Go-http-client(reqwest)、ffprobe(Lavf)、Mozilla/5.0、Chrome/；',
+    '- App 抓包白名单原值：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)；',
+    '- 用法：aptv/IPTVChecker → 设置 → User-Agent 填上面 aliplayer 原值即可播；vod 走阿里云 VOD 不受此限制。',
     '',
     '失效时间说明：',
     '- 直播 auth_key 是 CDN 写入 URL 的绝对到期时刻，取主流值最早者（剔除陈旧/超长异常值）；',
