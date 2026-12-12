@@ -241,3 +241,32 @@ sed "s#curl -sS#curl -sS -o /dev/null -w '%{http_code} %{content_type}\\n'#" \
 | 认证链路 | token 可用 + 签发兜底 | `node src/cnav-probe.js --verify-only` |
 | 单板块冒烟 | 列表+播放 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
 | 全量基线 | 776 请求 | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
+| 导出本地播放列表 | 2 个 m3u8 | `node src/cnav-probe.js --export out` |
+
+---
+
+## 7. 导出本地播放列表（`--export`）
+
+巡检结束后用 `--export <dir>` 把**实测可播**地址写成两个标准 m3u8，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+
+```bash
+node src/cnav-probe.js --export out
+# → out/电视台.m3u8  out/影视.m3u8  out/说明.txt
+```
+
+| 文件 | 内容 | URL 形态 |
+| --- | --- | --- |
+| `电视台.m3u8` | 全部可播直播频道 | 优先 m3u8 直链（认证内嵌，可持续播）；仅 `storage/geHuaLive` 退化为 CDN 分片直链 |
+| `影视.m3u8` | 全部可播点播 | `vod...mp4?sign=` 直链；镜像条目带 `#EXTVLCOPT:http-header=sign:` |
+
+**直播导出的两级策略**：
+- 频道原始 URL 是 `.m3u8?auth_key=...`（认证在 URL）→ 直接导出该 m3u8，播放器自己拉最新分片，**可持续播放**，不受分片滚动过期影响（实测 200 长时间有效）。
+- 只有 `storage/geHuaLive` 认证在请求头 `sign`，播放器带不了头会 403 → 脚本把首个 m3u8 展开成分片绝对 URL（`resolveHlsUri()` 保留 `ipcdn,` 前缀），认证在 URL query 里可直连，但**只有几分钟窗口**（标题标注「分片·短时效」）。
+
+**三个限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md)）：
+
+1. **时效**：auth_key / sign 数小时后过期，播放列表需重新导出（不要长期保存）。
+2. **UA 黑名单**：gehua CDN 拒 `Mozilla/5.0`/`Chrome/` 开头 UA，VLC/curl 默认 UA 可播，浏览器内核/WebView 会 403。
+3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，普通播放器未必发送 `EXTVLCOPT`，这类条目可能播不了——vod 直链才是主力。
+
+沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `206 video/mp2t`、点播 `206 video/mp4`，魔数正确即视为可播。

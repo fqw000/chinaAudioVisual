@@ -25,6 +25,10 @@ china-audiovisual-protocol/
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
 │   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
+├── out/                           --export 生成的本地播放列表（运行时产物，gitignore）
+│   ├── 电视台.m3u8                直播频道可播直链
+│   ├── 影视.m3u8                  点播可播直链
+│   └── 说明.txt                   生成时间与 403 排查提示
 └── research/tools/                分析工具（Frida hook / 脱壳 / 取证）
     ├── crypto_hook.js             hook SecretKeySpec + Cipher，抓 sign 密钥与明文
     ├── ssl_probe.js               hook SSL_write/read，TLS 层明文探针
@@ -52,8 +56,24 @@ china-audiovisual-protocol/
 | 单板块冒烟 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
 | 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
 | 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
+| **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/电视台.m3u8` + `out/影视.m3u8` |
 
 > 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
+
+### 本地播放列表导出（`--export <dir>`）
+
+巡检结束后，把**实测可播**的地址写成两个标准 m3u8 播放列表，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+
+| 文件 | 内容 | URL 形态 |
+| --- | --- | --- |
+| `out/电视台.m3u8` | 全部可播直播频道 | 优先 m3u8 直链（可持续播）；`storage/geHuaLive` 退化为 CDN 分片直链 |
+| `out/影视.m3u8` | 全部可播点播 | `vod...mp4?sign=` 直链（认证在 query）；镜像另标 `EXTVLCOPT` |
+| `out/说明.txt` | 生成时间、条数、403 排查提示 | — |
+
+- 若频道原始 URL 就是 `.m3u8?auth_key=...`（认证在 URL），直接导出该 m3u8：播放器自己拉最新分片，可持续播放、不受分片滚动过期影响。
+- 只有 `storage/geHuaLive` 这类**认证在请求头 sign** 的频道才退化为分片直链（播放器带不了请求头），这类条目标题带「分片·短时效」，只有几分钟窗口。
+- 认证（auth_key / sign）整体有时效，**现导现用**，过期重跑即可。
+- 沙箱无 GUI 播放器，已用 `curl` + VLC UA 验证导出地址均返回 `206` + 正确媒体魔数（`video/mp2t` / `video/mp4`）。
 
 ### 依赖
 
