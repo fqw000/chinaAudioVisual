@@ -17,6 +17,12 @@
 
 ## 1. 目录分层设计：评估与结论
 
+> **🔄 v3 变更（用户最新要求，已实现）**：
+> - **电视直播**：不再按「总台/超高清/卫视/地面/教育台」分板块 series —— 改为**每个频道是一个独立 movie**，直接平铺在「电视直播」catalog（板块降级为 genre 标签）。
+> - **单集栏目**（动画片/纪录片/文化/历史/体育/流金岁月等）：不再把整个栏目塞进 1 个巨型 series —— 改为**有专题的按专题聚成 series、单集影片各自独立成 series**。
+>
+> 以下 §1.1~1.3 是「最初设想与评估」，v3 的最终结构以 **§2** 为准。
+
 ### 1.1 你的原始设想
 
 > ① live 放一个 catalog，「超高清 / 卫视 / 地面 / 教育台」每个当作一个 series，每个频道是一个 episode；
@@ -28,10 +34,10 @@
 
 | 条目 | 评估 | 处理 |
 | --- | --- | --- |
-| ① 直播板块 = series，频道 = episode | ✅ **合理且符合 Stremio 模型**。meta.videos 天然就是 episode 容器。 | 完全采纳：5 个板块（总台/超高清/卫视/地面/教育台）= 5 个 series，132 频道 = episodes。 |
+| ① 直播板块 = series，频道 = episode | ✅ 最初合理。**但用户最新要求改为平铺 movie**。 | **v3 已改**：132 频道各自独立 movie，直接显示在直播 catalog；板块降为 genre 标签。 |
 | ② 8 个栏目各设 catalog | ✅ **合理**。catalog 是侧边栏入口，栏目级粒度正好。 | 采纳：扩展为 9 个 catalog（直播 + 8 栏目）。 |
 | ③-a 含电视剧的列表独立成 catalog | ⚠️ **有严重问题**。光「电视剧/剧名」分组就有 **1183 个**，若每个独立成 catalog，manifest 会有 1200+ catalog，Stremio 侧边栏直接不可用、manifest 体积暴涨、加载极慢。 | **改进**：列表统一做成所属栏目 catalog 里的**一个 series meta**，剧集作为它的 episodes。效果等价（点开列表=看到分集），但 catalog 数量恒定 9 个。 |
-| ③-b 全单集列表：列表名当 series，影片当 episode | ✅ **合理**。 | 采纳：单集栏目（体育/纪录片/文化/历史/动画片/流金岁月/光影岁月）各是一个 series，影片为 episodes；电影天然 1 集。 |
+| ③-b 全单集列表：列表名当 series，影片当 episode | ✅ 合理，但**最初把整栏目塞进 1 个 series 过度聚合**。 | **v3 已展开**：有专题的按专题聚成 series、单集影片各自独立 series（体育 1→895 个 series）；电影天然 1 集。 |
 | ④ 电影只有 1 个 episode | ✅ **合理**。 | 采纳：光影岁月/流金岁月下的影片 series，每部影片 1 个 episode。 |
 
 ### 1.3 更好建议（已采纳的关键改进）
@@ -44,39 +50,43 @@
 
 ---
 
-## 2. 最终目录结构（9 catalog + 1201 series + 9964 视频）
+## 2. 最终目录结构（v3：9 catalog，直播 movie 平铺 + 影视展开 series）
 
 ```
-Stremio 侧边栏（9 个 catalog，type 均为 series）
+Stremio 侧边栏（9 个 catalog）
 │
-├─ 📺 电视直播  cnav.live            → 5 个板块 series，132 频道 episodes
-│    ├─ 总台频道   (7 频道，7 有 code)
-│    ├─ 超高清频道 (4 频道)
-│    ├─ 卫视频道   (36 频道，36 有 code)
-│    ├─ 地面频道   (83 频道)
-│    └─ 教育台     (2 频道，2 有 code)
+├─ 📺 电视直播  cnav.live  [type=movie]
+│    → 132 个频道各自是独立 movie，直接平铺显示在 catalog（不再分板块 series）
+│       CCTV-1综合 / CCTV-2财经 / … / 北京卫视 / … / 江苏城市 / …
+│       原板块（总台/超高清/卫视/地面/教育台）降级为 genre 标签，仍可按板块筛选
 │
-├─ 🎬 影视剧    cnav.tvseries        → 1183 个剧名 series（西游记 30 集…）
-├─ 🎞 动画片    cnav.cartoon         → 1 个 series（122 影片）
-├─ 🎥 纪录片    cnav.documentary     → 1 个 series（1006 影片）
-├─ 🏛 文化      cnav.culture         → 1 个 series（735 影片）
-├─ 📜 历史      cnav.history         → 1 个 series（136 影片）
-├─ ⚽ 体育      cnav.sports          → 1 个 series（1871 影片）
-├─ ✨ 流金岁月  cnav.liujin          → 1 个 series（37 影片）
-└─ 🌅 光影岁月  cnav.guangying       → 6 个专题 series（儿时记忆/英雄儿女/烽火岁月/光影留声…）
+├─ 🎬 影视剧    cnav.tvseries  [series]  → 1183 个剧名 series（西游记 30 集…）+ 76 单集影片
+├─ 🎞 动画片    cnav.cartoon   [series]  → 29 个 series（有专题的聚合 + 单集影片各自独立，共 122 影片）
+├─ 🎥 纪录片    cnav.documentary[series] → 532 个 series（共 1005 影片）
+├─ 🏛 文化      cnav.culture   [series]  → 217 个 series（共 735 影片）
+├─ 📜 历史      cnav.history   [series]  → 41 个 series（共 136 影片）
+├─ ⚽ 体育      cnav.sports    [series]  → 895 个 series（共 1853 影片）
+├─ ✨ 流金岁月  cnav.liujin    [series]  → 35 个 series（共 37 影片）
+└─ 🌅 光影岁月  cnav.guangying [series]  → 45 个专题 series（共 73 影片）
 ```
 
-> 说明：单集栏目（体育/纪录片等）虽只有 1 个 series，但内部是**上百上千个 episode**，浏览体验与「影片列表」一致；这是「列表名当 series、影片当 episode」的直接落地。若你希望单集栏目内再按原始 API 的 `group` 子字段（如体育下的「冰球教学」「每日健身」）拆成多个 series，全量 `out/vod.m3u8` 未保留该字段，需重跑导出时写入——见 §8 维护。
+> **v3 展开规则（本次改动）**：
+> 1. **直播**：每个频道从"板块 series 里的一个 episode"改为**独立 movie meta**，直接平铺在「电视直播」catalog —— 打开即见 132 个频道，点哪个播哪个；板块名保留为 `genre`，可在侧边栏按板块筛选。
+> 2. **单集栏目**（动画片/纪录片/文化/历史/体育/流金岁月）：从旧版"整个栏目塞进 1 个巨型 series"（体育 1871 集）改为——**有专题(列表)的影片按专题聚成一个 series，无专题的单集影片各自独立成一个 series**。这样体育从 1 个 series 展开为 895 个，浏览/搜索体验与影片列表一致。
+> 3. **电视剧**：每部剧仍是 1 个 series、每集 1 个 episode（不变）。
+>
+> 专题层级来自 `--probe cnav-probe-full.json` 里影视列表项的 `group` 字段（覆盖约 7805/8983 条）；未匹配到探针的全量条目各自成独立单集 series，不丢条目。catalog 总数 3185 items / 9945 视频。
 
-### 数据层级来源
+### 数据层级来源（v3）
 
 | 层级 | 数据来源 |
 | --- | --- |
-| 板块（总台/超高清/卫视/地面/教育台） | `out/live.m3u8` 的 `#EXTINF` 前缀恢复（如「卫视频道 · 北京卫视」） |
+| 频道（独立 movie） | `out/live.m3u8` 每条 `#EXTINF` + URL；`--probe` 补 code 供现取 |
+| 板块（genre 标签） | `out/live.m3u8` 的 `#EXTINF` 前缀（如「卫视频道 · 北京卫视」）取"·"前部分 |
 | 栏目（动画片/影视剧…） | `out/vod.m3u8` 的 `#EXTGRP`（如「电视剧/西游记」「电影/体育」）映射 |
-| 剧名 / 专题（series） | `#EXTGRP` 的斜杠后部分 |
-| 分集 / 影片（episode） | `#EXTINF` 标题 + URL |
-| 时长 / 大小（overview） | 可选：`--probe cnav-probe-full.json` 从探针的 `list[].dur/size` 补 |
+| 专题 / 剧名（series） | 电视剧取 `#EXTGRP` 斜杠后部分；电影类取探针 `list[].group` |
+| 影片 / 分集（episode） | `#EXTINF` 标题 + URL |
+| 时长 / 大小（overview） | 可选：`--probe cnav-probe-full.json` 从探针 `list[].dur/size` 补 |
 
 ---
 
@@ -88,8 +98,15 @@ Stremio 侧边栏（9 个 catalog，type 均为 series）
   "version": "2.0.0",
   "name": "中国视听 (CNTV)",
   "resources": ["catalog", "meta", "stream"],   // 四模块：search 是 catalog 的 extra
-  "types": ["series"],
+  "types": ["movie", "series"],
   "catalogs": [
+    {
+      "type": "movie", "id": "cnav.live", "name": "电视直播",
+      "extra": [
+        { "name": "search", "isRequired": false },
+        { "name": "genre", "isRequired": false, "options": ["总台频道", "卫视频道", "地面频道", "…"] }
+      ]
+    },
     {
       "type": "series", "id": "cnav.tvseries", "name": "影视剧",
       "extra": [
@@ -103,7 +120,7 @@ Stremio 侧边栏（9 个 catalog，type 均为 series）
 }
 ```
 
-> 为什么 `types` 只有 `series`？因为所有内容都统一用 series + episodes 表达（含直播板块和电影），这是 §1.3 决策的结果，逻辑一致、实现简单。
+> `types` 为 `['movie','series']`：**电视直播 catalog 的 132 个频道是独立 movie**（type=movie，直接平铺），影视类栏目是 series（专题/剧名为 series、影片/分集为 episode）。两类资源各自的 meta 与 stream 路由都已实现。
 
 ---
 
@@ -113,17 +130,19 @@ Stremio 侧边栏（9 个 catalog，type 均为 series）
 
 | 路由 | 作用 | 返回 |
 | --- | --- | --- |
-| `/catalog/series/{catalogId}.json` | 该栏目全部 series | `{ metas: [...] }` |
-| `/catalog/series/{catalogId}/search={关键词}.json` | 在该栏目内搜索（匹配剧名/简介/分集标题） | `{ metas: [...] }` |
-| `/catalog/series/{catalogId}/genre={分类}.json` | 栏目内按 genre 筛选 | `{ metas: [...] }` |
+| `/catalog/movie/cnav.live.json` | 电视直播：132 个独立频道 movie 直接平铺 | `{ metas: [...] }`（每项 type=movie） |
+| `/catalog/movie/cnav.live/genre={板块}.json` | 直播按板块筛选（总台/超高清/卫视/地面/教育台） | `{ metas: [...] }` |
+| `/catalog/series/{catalogId}.json` | 该栏目全部 series（专题/剧名/单集影片） | `{ metas: [...] }` |
+| `/catalog/{type}/{catalogId}/search={关键词}.json` | 在该栏目内搜索（匹配剧名/简介/分集标题） | `{ metas: [...] }` |
+| `/catalog/{type}/{catalogId}/genre={分类}.json` | 栏目内按 genre 筛选 | `{ metas: [...] }` |
 
 ### 4.2 meta preview 字段（catalog 列表项）
 
 | 字段 | 值 | 说明 |
 | --- | --- | --- |
-| `id` | `ser:xxxx` | 稳定 SHA1，用作 meta/stream 的标识 |
-| `type` | `series` | 统一类型 |
-| `name` | 剧名 / 板块名 | 数据源原始标题 |
+| `id` | `ser:xxxx`（影视）/ `chl:xxxx`（直播频道） | 稳定 SHA1，用作 meta/stream 的标识 |
+| `type` | `series`（影视）/ `movie`（直播频道） | 直播是独立 movie，影视是 series |
+| `name` | 剧名 / 专题名 / 频道名 | 数据源原始标题 |
 | `poster` / `background` | `data:image/svg+xml;charset=utf-8,...` | 按名称哈希配色的 SVG 占位封面 |
 | `description` | 中文简介（自动生成） | 含栏目、集数、现签说明 |
 | `releaseInfo` | 栏目名 | 数据源无年份，用栏目名占位 |
@@ -132,7 +151,8 @@ Stremio 侧边栏（9 个 catalog，type 均为 series）
 ### 4.3 实测样例
 
 ```bash
-curl -s localhost:7000/catalog/series/cnav.tvseries.json | jq '.metas | length'      # 1184
+curl -s localhost:7000/catalog/movie/cnav.live.json | jq '.metas | length'          # 132（独立频道）
+curl -s localhost:7000/catalog/series/cnav.sports.json | jq '.metas | length'        # 895（专题/单集影片）
 curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E8%AE%B0.json' | jq '.metas[].name'
 # ["西游记"]
 ```
@@ -149,6 +169,7 @@ curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E
 | --- | --- |
 | `videos[]` | 分集列表；每集：`id`（`ser:xxx__s1eN`）、`title`、`season`=1、`episode`=N、`overview`（时长/大小）、`thumbnail`=null |
 
+> 直播频道是独立 movie，通常无需 `/meta/movie/`（Stremio 打开 movie 直接请求 stream）；如需也可返回其单个 video。
 > `thumbnail` 为 null：原始 API 不返回逐集缩略图（见 §6）。Stremio 会用默认占位。
 
 实测：`西游记` 的 meta 含 30 个 videos，首条 `id=ser:c8c7b5eaa6e3__s1e1, title=第1集 猴王出世`。
@@ -157,6 +178,7 @@ curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E
 
 | 路由 | 作用 |
 | --- | --- |
+| `/stream/movie/{channelId}.json` | 直播频道（type=movie）：现取新 auth_key 地址 |
 | `/stream/series/{seriesId}/{season}/{episode}.json` | Stremio 标准分集路由（播放器点某集时请求这个） |
 | `/stream/series/{videoId}.json` | 直接用 meta.videos[].id（调试/兼容） |
 

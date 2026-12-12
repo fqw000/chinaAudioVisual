@@ -33,9 +33,9 @@ china-audiovisual-protocol/
 │   ├── addon.js / api/index.js / cf-worker.js   本地 / Vercel / CF Workers 三个入口
 │   ├── lib/handler.js             ★共享四模块路由(catalog/search/meta/stream)
 │   ├── lib/cnav-core.js / aes-js.js   签名核心（node:crypto 版 + 纯 JS AES 版）
-│   ├── build-catalog.js           从 out/ 生成分层目录 v2（可选补直播 code）
-│   ├── catalog.json               9 栏目 / 1201 series / 9964 视频
-│   ├── selftest.js                离线自检 22/22
+│   ├── build-catalog.js           从 out/+探针生成目录 v3（直播 movie 平铺 + 影视展开 series）
+│   ├── catalog.json               9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
+│   ├── selftest.js                离线自检 26/26
 │   └── README.md / vercel.json / wrangler.toml   部署说明与配置
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
@@ -121,7 +121,7 @@ china-audiovisual-protocol/
 - **直播**：点播时现调 `/storage/geHuaLive?code=X` 拿带新 `auth_key` 的 CDN 直链，只访问 `api.chinaaudiovisual.cn`；
 - **拉流由播放器从用户自己的 IP 完成**，不经 addon。三个运行入口功能等价：本地 `addon.js` / Vercel `api/index.js` / Cloudflare Workers `cf-worker.js`，共用 `lib/handler.js`。
 
-**四模块（catalog / search / meta / stream）全部支持**：`manifest.resources = ['catalog','meta','stream']`，search 作为 catalog 的 extra 实现。目录分 9 个栏目 catalog（电视直播/影视剧/动画片/纪录片/文化/历史/体育/流金岁月/光影岁月），共 1201 series / 9964 视频：直播板块=series、频道=episode；电视剧=series、每集=episode；单集栏目/影片=series、影片=episode（电影 1 集）。列表做成 series 而非 catalog，避免 1183 个剧名撑爆侧边栏。meta 在数据源范围内补全（自动简介、SVG 占位封面、分集 videos）；stream 返回完整 `url/title/name/description/behaviorHints`。设计评估、字段表与验证清单见 **[docs/08](docs/08-Stremio-Addon-完整使用说明.md)**。
+**四模块（catalog / search / meta / stream）全部支持**：`manifest.resources = ['catalog','meta','stream']`，`types=['movie','series']`，search 作为 catalog 的 extra 实现。目录分 9 个栏目 catalog（电视直播/影视剧/动画片/纪录片/文化/历史/体育/流金岁月/光影岁月），共 3185 items / 9945 视频：**电视直播 132 频道各自独立 movie、直接平铺**（板块降为 genre 标签）；电视剧=series、每集=episode；单集栏目=series（有专题的按专题聚合、单集影片各自独立，体育展开为 895 个 series）。列表做成 series 而非 catalog，避免上千个剧名撑爆侧边栏。meta 在数据源范围内补全（自动简介、SVG 占位封面、分集 videos）；stream 返回完整 `url/title/name/description/behaviorHints`。设计评估、字段表与验证清单见 **[docs/08](docs/08-Stremio-Addon-完整使用说明.md)**。
 
 **出口 IP 实测结论**：以荷兰阿姆斯特丹云出口（AS139341）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口可达，云端 addon 可行；CDN 直链的跨境探测失败属测试通道假象（HTTP→HTTPS 升级 / Cloudflare 源站策略），且 addon 本就不从自己出口拉流，不构成障碍。两个边界：`getVisitor` 按出口 IP 限流（故运行期不签号）、播放器需配可用 UA。若自建云出口仍被拒，可**本地部署**或改用 **nuvio provider**（现签逻辑放用户侧）。完整方法与判读见 [docs/07](docs/07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](stremio/README.md)。
 

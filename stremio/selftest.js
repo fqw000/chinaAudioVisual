@@ -38,10 +38,12 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
   const catPath = path.join(__dirname, 'catalog.json');
   if (fs.existsSync(catPath)) {
     const catalog = JSON.parse(fs.readFileSync(catPath, 'utf8'));
-    ok('catalog v2 分层结构', catalog.version === 2 && Array.isArray(catalog.items));
+    ok('catalog v3 展开结构', catalog.version === 3 && Array.isArray(catalog.items));
     ok('9 个栏目 catalog', (catalog.catalogs || []).length === 9, `${(catalog.catalogs || []).length} 个`);
-    ok('直播板块 series', catalog.items.some((x) => x.catalog === 'cnav.live' && x.videos.length));
+    ok('直播=独立movie(catalog声明)', (catalog.catalogs || []).find((c) => c.id === 'cnav.live')?.type === 'movie');
+    ok('直播每频道一个movie', catalog.items.filter((x) => x.catalog === 'cnav.live').length > 100 && catalog.items.filter((x) => x.catalog === 'cnav.live').every((x) => x.type === 'movie'));
     ok('影视剧名 series 多集', catalog.items.some((x) => x.catalog === 'cnav.tvseries' && x.videos.length > 5));
+    ok('单集栏目已展开(不再1个巨型series)', (catalog.items.filter((x) => x.catalog === 'cnav.sports').length > 50), `${catalog.items.filter((x) => x.catalog === 'cnav.sports').length} 个series`);
     ok('直播有 code', catalog.items.filter((x) => x.catalog === 'cnav.live').some((x) => x.videos.some((v) => v.code)));
 
     const H = createHandler({
@@ -67,14 +69,18 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     ok('stream 返回 url/title/name', !!(st.streams[0] && st.streams[0].url && st.streams[0].title && st.streams[0].name));
     ok('stream url 带新 sign', /[?&]sign=/.test(st.streams[0].url));
 
-    const liveSer = catalog.items.find((x) => x.catalog === 'cnav.live');
-    const liveSt = await H.streamHandler('series', liveSer.videos[0].id);
-    ok('直播 stream 有回退', liveSt.streams.length >= 1 && !!liveSt.streams[0].url);
+    ok('manifest types 含 movie', mf.types.includes('movie'), mf.types.join(','));
+    const liveMovie = catalog.items.find((x) => x.catalog === 'cnav.live' && x.videos.some((v) => v.code));
+    const liveSt = await H.streamHandler('movie', liveMovie.videos[0].id);
+    ok('直播 movie stream 有回退', liveSt.streams.length >= 1 && !!liveSt.streams[0].url);
 
     const r1 = await H.route('/catalog/series/cnav.cartoon.json');
     const r2 = await H.route('/meta/series/' + ser.id + '.json');
     const r3 = await H.route('/stream/series/' + ser.id + '/1/1.json');
+    const r4 = await H.route('/catalog/movie/cnav.live.json');
+    const r5 = await H.route('/stream/movie/' + liveMovie.id + '.json');
     ok('route catalog/meta/stream 均 200', r1.status === 200 && r2.status === 200 && r3.status === 200);
+    ok('movie 路由(直播catalog+stream) 200', r4.status === 200 && r5.status === 200 && (r4.body.metas || []).some((m) => m.type === 'movie'));
   } else {
     console.log('· catalog.json 不存在，跳过目录自检');
   }

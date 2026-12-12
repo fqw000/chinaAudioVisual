@@ -16,17 +16,22 @@
 
 关键点：**addon 自己从不拉流**，视频由 Stremio 从用户自己的 IP 拉——云端部署只需 API 域名可达。详见 [07](../docs/07-Stremio-Addon-现签方案.md)。
 
-## 目录分层（9 catalog + 1201 series + 9964 视频）
+## 目录分层（v3：9 catalog，直播 movie 平铺 + 影视展开）
 
 ```
-侧边栏 9 个 catalog（type=series）
-├─ 电视直播  → 5 板块 series（总台/超高清/卫视/地面/教育台），132 频道 episodes
-├─ 影视剧    → 1183 剧名 series（西游记 30 集…）
-├─ 动画片 / 纪录片 / 文化 / 历史 / 体育 / 流金岁月 → 单集 series（影片为 episodes）
-└─ 光影岁月  → 6 专题 series（儿时记忆/英雄儿女/烽火岁月/光影留声…）
+侧边栏 9 个 catalog
+├─ 电视直播  [movie] → 132 频道各自独立 movie，直接平铺；板块（总台/超高清/卫视/地面/教育台）为 genre 标签
+├─ 影视剧    [series] → 1183 剧名 series + 76 单集（西游记 30 集…）
+├─ 动画片    [series] → 29 series（122 影片）
+├─ 纪录片    [series] → 532 series（1005 影片）
+├─ 文化      [series] → 217 series（735 影片）
+├─ 历史      [series] → 41 series（136 影片）
+├─ 体育      [series] → 895 series（1853 影片）
+├─ 流金岁月  [series] → 35 series（37 影片）
+└─ 光影岁月  [series] → 45 专题 series（73 影片）
 ```
 
-设计取舍：**列表做成 series（不是 catalog）**，因为「电视剧/剧名」分组有 1183 个，若每个独立成 catalog 会撑爆 Stremio 侧边栏；用 series + videos 表达层级，效果等价而 catalog 恒定 9 个。完整评估见 [docs/08 §1](../docs/08-Stremio-Addon-完整使用说明.md)。
+**v3 改动**：① 直播每频道改为独立 movie 平铺（原为 5 板块 series）；② 单集栏目从「整个栏目 1 个巨型 series」改为「有专题按专题聚成 series、单集影片各自独立 series」（体育 1→895）。专题来自 `--probe` 里影视列表的 `group` 字段；构建用 `node stremio/build-catalog.js --probe cnav-probe-full.json`。列表做成 series（不是 catalog）以避免上千剧名撑爆侧边栏。完整评估见 [docs/08 §1~2](../docs/08-Stremio-Addon-完整使用说明.md)。
 
 ## 四模块 API 速查
 
@@ -62,7 +67,7 @@ stremio/
 ├── lib/cnav-core.js      签名+调度（Node:crypto）
 ├── lib/aes-js.js         纯 JS AES-256-ECB（Workers；已校验逐字节一致）
 ├── build-catalog.js      从 out/*.m3u8 生成分层 catalog.json（v2）
-├── catalog.json          9 栏目 / 1201 series / 9964 视频
+├── catalog.json          9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
 ├── selftest.js           离线自检（22/22）
 ├── vercel.json / wrangler.toml
 └── README.md             本文件

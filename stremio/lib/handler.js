@@ -67,7 +67,7 @@ function createHandler(deps) {
       name,
       description: '国家广播电视总局「中国视听」直播与影视；点播时现签鉴权地址，规避静态链接过期。',
       resources: ['catalog', 'meta', 'stream'],
-      types: ['series'],
+      types: ['movie', 'series'],
       catalogs: (catalog.catalogs || []).map((c) => ({
         type: c.type || 'series',
         id: c.id,
@@ -81,17 +81,18 @@ function createHandler(deps) {
     };
   }
 
-  /** meta preview（catalog 列表项） */
+  /** meta preview（catalog 列表项）；直播 item.type='movie'，影视 item.type='series' */
   function metaPreview(item) {
+    const t = item.type === 'movie' ? 'movie' : 'series';
     return {
       id: item.id,
-      type: 'series',
+      type: t,
       name: item.name,
       poster: posterFor(item.name, item.genre),
       background: posterFor(item.name, item.genre),
       description: item.description || '',
       releaseInfo: item.genre || '',
-      links: [{ name: item.genre || '中国视听', category: 'Genres', url: `stremio:///discover/series/${item.catalog}/genre=${encodeURIComponent(item.genre || '')}` }],
+      links: [{ name: item.genre || '中国视听', category: 'Genres', url: `stremio:///discover/${t}/${item.catalog}/genre=${encodeURIComponent(item.genre || '')}` }],
     };
   }
 

@@ -85,7 +85,7 @@ vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段
 
 ### 3.3 catalog 的 code 从哪来
 
-`build-catalog.js` 从 `out/*.m3u8` 生成目录；`--fetch-codes`（需 token）或 `--probe out.json` 补齐直播频道的 `code`。当前目录：132 直播（45 条有 code 可现取）/ 9832 影视。无 code 的频道回退到带 auth_key 的静态地址（会过期，返回里如实标注）。
+`build-catalog.js` 从 `out/*.m3u8` + 探针 JSON 生成目录 v3；`--fetch-codes`（需 token）或 `--probe` 补齐直播 `code` 并还原影视专题层级。当前目录：9 catalog / 3185 items（**132 直播频道=独立 movie 平铺**，45 条有 code 可现取；影视 3053 series，含电视剧 1183 + 专题 760 + 单集影片 1110）/ 9945 视频。单集栏目已展开（体育 1→895 series）。无 code 的频道回退到带 auth_key 的静态地址（会过期，返回里如实标注）。目录设计见 [08](08-Stremio-Addon-完整使用说明.md)。
 
 ## 4. 部署选项
 
