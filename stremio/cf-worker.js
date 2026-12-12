@@ -7,6 +7,8 @@
  *
  * 部署：wrangler.toml 指定 main = "cf-worker.js"，wrangler 用 esbuild 把
  *   handler.js / aes-js.js / catalog.json 打包进单文件。
+ * 启用 meta 富化：先跑 enrich-meta.js 生成 catalog.enriched.json，再把下方
+ *   import 源改为 './catalog.enriched.json'（Workers 无 fs，需构建期静态指定）。
  */
 import { aesEcbBase64 } from './lib/aes-js.js';
 import { createHandler as createHandlerRaw } from './lib/handler.js';

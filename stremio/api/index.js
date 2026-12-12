@@ -13,8 +13,13 @@ const ROOT = path.resolve(__dirname, '..');
 let catalog = null;
 function cat() {
   if (catalog) return catalog;
-  try { catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8')); }
-  catch (e) { catalog = { version: 2, counts: {}, catalogs: [], items: [] }; }
+  // 优先采用构建期富化目录（含真实海报/简介/logo）；缺失则回退原始静态目录
+  const enriched = path.join(ROOT, 'catalog.enriched.json');
+  const plain = path.join(ROOT, 'catalog.json');
+  try {
+    const p = fs.existsSync(enriched) ? enriched : plain;
+    catalog = JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (e) { catalog = { version: 2, counts: {}, catalogs: [], items: [] }; }
   return catalog;
 }
 let H = null;

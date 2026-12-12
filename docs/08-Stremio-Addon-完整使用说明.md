@@ -236,7 +236,9 @@ curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E
 - **有**：`name`（标题）、`kind`（电影/电视剧/剧集）、`eps`（集数）、`dur`（时长）、`size`（大小）、`group`（专题）。
 - **没有**：海报、背景图、简介正文、年份、演员、导演、评分、逐集缩略图。
 
-因此本 addon 的 meta **只补数据源存在或可安全生成/派生的字段**，不编造演职员与剧情。占位海报是「按名称生成的 SVG」，明确不是真实封面。若将来能从其他来源拿到海报/简介，可在 `build-catalog.js` 的 item 上增加 `poster`/`plot` 字段，`handler.js` 的 `metaPreview` 会优先使用它们（当前未填）。
+因此本 addon 的 meta **只补数据源存在或可安全生成/派生的字段**，不编造演职员与剧情。占位海报是「按名称生成的 SVG」，明确不是真实封面。
+
+**真实海报/简介/年份/评分/logo 的补全见 [docs/09](09-Meta富化方案-IMDb与TMDB.md)**：`enrich-meta.js` 在构建期用 TMDB 中文接口（主）+ IMDb（降级）+ 置信度过滤，产出 `catalog.enriched.json`，入口优先加载，`handler.js` 的 `metaPreview`/`metaDetail` 会优先使用其 `enrich` 字段，缺失时自动回退到上述占位方案。关键结论：**TMDB API key 是硬前提；无 key 时对本数据源（大量中文栏目片）IMDb 降级路径几乎零产出，且错误匹配会被置信度阈值拦截，不会污染 meta**。
 
 ---
 
@@ -270,7 +272,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json
 # 若要用 API 现取直播 code（需缓存 token）：
 # node stremio/build-catalog.js --token "$TOKEN" --fetch-codes
 
-# 2) 自检（22/22）
+# 2) 自检（31/31）
 node stremio/selftest.js
 
 # 3) 启动

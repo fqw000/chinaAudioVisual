@@ -81,6 +81,25 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     const r5 = await H.route('/stream/movie/' + liveMovie.id + '.json');
     ok('route catalog/meta/stream 均 200', r1.status === 200 && r2.status === 200 && r3.status === 200);
     ok('movie 路由(直播catalog+stream) 200', r4.status === 200 && r5.status === 200 && (r4.body.metas || []).some((m) => m.type === 'movie'));
+
+    // meta 富化字段消费（mock enrich，验证优先使用 + 外链 + 逐集缩略图）
+    const enrichedItem = JSON.parse(JSON.stringify(ser));
+    enrichedItem.enrich = {
+      source: 'tmdb', confidence: 0.97,
+      poster: 'https://image.tmdb.org/t/p/w500/x.jpg',
+      backdrop: 'https://image.tmdb.org/t/p/w780/y.jpg',
+      overview: '中文简介测试', year: '2020', imdbRating: '8.5',
+      genres: ['剧情'], imdbId: 'tt1234567', tmdbId: 999,
+      mediaType: 'tv', logo: 'https://image.tmdb.org/t/p/original/z.png',
+      episodeStills: { 's1e1': 'https://image.tmdb.org/t/p/w500/still.jpg' },
+    };
+    const em = H.metaDetail(enrichedItem).meta;
+    ok('enrich 海报/背景优先真实图', em.poster === enrichedItem.enrich.poster && em.background === enrichedItem.enrich.backdrop);
+    ok('enrich 简介/年份/评分/类型', em.description === '中文简介测试' && em.releaseInfo === '2020' && em.imdbRating === '8.5' && em.genres[0] === '剧情');
+    ok('enrich IMDb/TMDB 外链', em.links.some((l) => l.url.includes('imdb.com/title/tt1234567')) && em.links.some((l) => l.url.includes('themoviedb.org/tv/999')));
+    ok('enrich 逐集缩略图映射', em.videos[0].thumbnail === 'https://image.tmdb.org/t/p/w500/still.jpg' && em.videos[1].thumbnail === null);
+    // 无 enrich 时回退占位（回归保护）
+    ok('无 enrich 回退 SVG 占位', String(md.poster).startsWith('data:image/svg+xml'));
   } else {
     console.log('· catalog.json 不存在，跳过目录自检');
   }

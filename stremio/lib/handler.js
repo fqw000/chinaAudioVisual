@@ -81,31 +81,69 @@ function createHandler(deps) {
     };
   }
 
+  /**
+   * 构建期富化数据（item.enrich，由 enrich-meta.js 生成）→ Stremio 标准字段。
+   * 只在 catalog.enriched.json 被采用时存在；缺省时全部回退到占位/原描述。
+   * 设计原则：富化只补「展示层」字段，绝不改动 id/type/videos 与 stream 逻辑。
+   */
+  function enrichedFields(item) {
+    const e = item.enrich;
+    if (!e || !e.confidence) return {};
+    const out = {};
+    // 海报 / 背景：优先 TMDB/IMDb 真实图，缺失回退由 metaPreview 的占位处理
+    if (e.poster) out.poster = e.poster;
+    if (e.backdrop) out.background = e.backdrop;
+    // 中文简介 / 年份 / 评分 / 类型
+    if (e.overview) out.description = e.overview;
+    if (e.year) out.releaseInfo = String(e.year);
+    const rating = e.voteAverage != null ? e.voteAverage : e.imdbRating;
+    if (rating != null && rating !== '') out.imdbRating = String(rating);
+    if (Array.isArray(e.genres) && e.genres.length) out.genres = e.genres;
+    // 外链：IMDb / TMDB 深链，方便用户在 Stremio 内跳转核对
+    const links = [];
+    if (e.imdbId) links.push({ name: 'IMDb', category: 'IMDb', url: `https://www.imdb.com/title/${e.imdbId}/` });
+    if (e.tmdbId) links.push({ name: 'TMDB', category: 'TMDB', url: `https://www.themoviedb.org/${e.mediaType === 'tv' ? 'tv' : 'movie'}/${e.tmdbId}` });
+    if (links.length) out.links = links;
+    // logo（TMDB images.logos，通常英文/图形标）：放进 background 之外不破坏布局
+    if (e.logos && e.logos.length) out.logo = e.logos[0].url;
+    return out;
+  }
+
   /** meta preview（catalog 列表项）；直播 item.type='movie'，影视 item.type='series' */
   function metaPreview(item) {
     const t = item.type === 'movie' ? 'movie' : 'series';
+    const en = enrichedFields(item);
     return {
       id: item.id,
       type: t,
       name: item.name,
-      poster: posterFor(item.name, item.genre),
-      background: posterFor(item.name, item.genre),
-      description: item.description || '',
-      releaseInfo: item.genre || '',
-      links: [{ name: item.genre || '中国视听', category: 'Genres', url: `stremio:///discover/${t}/${item.catalog}/genre=${encodeURIComponent(item.genre || '')}` }],
+      poster: en.poster || posterFor(item.name, item.genre),
+      background: en.background || posterFor(item.name, item.genre),
+      description: en.description || item.description || '',
+      releaseInfo: en.releaseInfo || item.genre || '',
+      ...(en.imdbRating ? { imdbRating: en.imdbRating } : {}),
+      ...(en.genres ? { genres: en.genres } : {}),
+      ...(en.logo ? { logo: en.logo } : {}),
+      links: en.links || [{ name: item.genre || '中国视听', category: 'Genres', url: `stremio:///discover/${t}/${item.catalog}/genre=${encodeURIComponent(item.genre || '')}` }],
     };
   }
 
   /** 完整 meta（含 videos = episodes） */
   function metaDetail(item) {
-    const videos = (item.videos || []).map((v) => ({
-      id: `${item.id}__s${v.season || 1}e${v.episode}`,
-      title: v.title || `${item.name} 第${v.episode}集`,
-      season: v.season || 1,
-      episode: v.episode,
-      overview: [v.dur ? '时长 ' + v.dur : '', v.size ? '大小 ' + v.size : ''].filter(Boolean).join(' · '),
-      thumbnail: null, // 数据源无逐集缩略图
-    }));
+    const en = enrichedFields(item);
+    // 逐集缩略图：仅当富化数据提供且 key 形如 s{season}e{episode} 时映射，缺失留 null
+    const stills = (item.enrich && item.enrich.episodeStills) || {};
+    const videos = (item.videos || []).map((v) => {
+      const s = v.season || 1;
+      return {
+        id: `${item.id}__s${s}e${v.episode}`,
+        title: v.title || `${item.name} 第${v.episode}集`,
+        season: s,
+        episode: v.episode,
+        overview: [v.dur ? '时长 ' + v.dur : '', v.size ? '大小 ' + v.size : ''].filter(Boolean).join(' · '),
+        thumbnail: stills[`s${s}e${v.episode}`] || stills[String(v.episode)] || null,
+      };
+    });
     return {
       meta: {
         ...metaPreview(item),

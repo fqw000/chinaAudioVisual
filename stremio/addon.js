@@ -17,7 +17,9 @@ const { createHandler } = require('./lib/handler.js');
 
 const PORT = Number(process.argv[2] || process.env.PORT || 7000);
 const ROOT = __dirname;
-const catalogPath = process.env.CATALOG || path.join(ROOT, 'catalog.json');
+// 默认优先富化目录（enrich-meta.js 产出），可用 CATALOG 环境变量覆盖
+const enrichedPath = path.join(ROOT, 'catalog.enriched.json');
+const catalogPath = process.env.CATALOG || (fs.existsSync(enrichedPath) ? enrichedPath : path.join(ROOT, 'catalog.json'));
 
 let catalog = { version: 2, counts: {}, catalogs: [], items: [] };
 function loadCatalog() {

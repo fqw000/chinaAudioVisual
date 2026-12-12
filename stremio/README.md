@@ -3,7 +3,7 @@
 > 完整权威文档见 **[`docs/08-Stremio-Addon-完整使用说明.md`](../docs/08-Stremio-Addon-完整使用说明.md)**（设计评估 / 四模块 API / 字段表 / 部署 / 验证清单）。
 > 背景：[`docs/07`](../docs/07-Stremio-Addon-现签方案.md)（出口 IP 实测）｜[`docs/06`](../docs/06-认证时效与免刷新机制.md)｜[`docs/05`](../docs/05-直播403诊断与App抓包协作.md)（直播 UA）。
 
-状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **22/22** 通过。
+状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **31/31** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
 
 ## 核心原理
 
@@ -42,14 +42,14 @@
 | meta | `/meta/series/{seriesId}.json` | `{meta:{...,videos:[...]}}` |
 | stream | `/stream/series/{seriesId}/{season}/{episode}.json` | `{streams:[{url,title,name,description,behaviorHints}]}` |
 
-meta 补全边界：原始 API 只有 `{name,kind,eps,dur,size,group}`，无海报/简介/年份——本项目补 `description`（自动生成）、`poster`（SVG 占位 data URI）、`videos` 分集；不编造剧情与演职员。详见 [docs/08 §6](../docs/08-Stremio-Addon-完整使用说明.md)。
+meta 补全边界：原始 API 只有 `{name,kind,eps,dur,size,group}`，无海报/简介/年份。默认补 `description`（自动生成）、`poster`（SVG 占位 data URI）、`videos` 分集；不编造剧情与演职员。**可选增强**：`enrich-meta.js`（需 `TMDB_API_KEY`）在构建期用 TMDB 中文接口 + 置信度过滤产出 `catalog.enriched.json`，补真实海报/简介/年份/评分/logo，入口自动优先加载、缺失回退占位。详见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md) 与 [docs/08 §6](../docs/08-Stremio-Addon-完整使用说明.md)。
 
 ## 快速开始
 
 ```bash
 cd china-audiovisual-protocol
 node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json   # 或你的探针路径；--token T --fetch-codes 可补直播 code
-node stremio/selftest.js                    # 22/22
+node stremio/selftest.js                    # 31/31
 node stremio/addon.js 7000
 # Stremio → Addons → 自定义地址 → http://127.0.0.1:7000/manifest.json
 ```
@@ -66,9 +66,12 @@ stremio/
 ├── lib/handler.js        ★ 共享四模块路由（catalog/search/meta/stream）
 ├── lib/cnav-core.js      签名+调度（Node:crypto）
 ├── lib/aes-js.js         纯 JS AES-256-ECB（Workers；已校验逐字节一致）
-├── build-catalog.js      从 out/*.m3u8 生成分层 catalog.json（v2）
+├── build-catalog.js      从 out/*.m3u8 生成分层 catalog.json（v3）
 ├── catalog.json          9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
-├── selftest.js           离线自检（22/22）
+├── enrich-meta.js        构建期 meta 富化（TMDB 主 + IMDb 降级 + 置信度过滤，需 TMDB_API_KEY）
+├── meta-cache.json       富化片名级缓存（生成物，可删重跑）
+├── catalog.enriched.json 富化目录（生成物；存在则入口优先加载，否则回退 catalog.json）
+├── selftest.js           离线自检（31/31）
 ├── vercel.json / wrangler.toml
 └── README.md             本文件
 ```
