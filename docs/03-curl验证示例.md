@@ -241,34 +241,38 @@ sed "s#curl -sS#curl -sS -o /dev/null -w '%{http_code} %{content_type}\\n'#" \
 | 认证链路 | token 可用 + 签发兜底 | `node src/cnav-probe.js --verify-only` |
 | 单板块冒烟 | 列表+播放 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
 | 全量基线 | 776 请求 | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
-| 导出本地播放列表 | 2 个 m3u8 | `node src/cnav-probe.js --export out` |
+| 导出本地播放列表（分组） | live + 分组 vod + groups | `node src/cnav-probe.js --export out` |
 
 ---
 
 ## 7. 导出本地播放列表（`--export`）
 
-巡检结束后用 `--export <dir>` 把地址写成两个标准 m3u8，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+巡检结束后用 `--export <dir>` 把地址写成标准 m3u8，VLC / mpv / PotPlayer / IPTVChecker 直接打开即可本地播放测试：
 
 ```bash
 node src/cnav-probe.js --export out
-# → out/live.m3u8  out/vod.m3u8  out/说明.txt
+# → out/live.m3u8  out/vod.m3u8  out/vod-tv.m3u8  out/vod-movie.m3u8  out/groups.txt  out/说明.txt
 ```
 
-| 文件 | 内容 | URL 形态 |
+| 文件 | 内容 | 分组 / URL 形态 |
 | --- | --- | --- |
 | `live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），可持续播放 |
-| `vod.m3u8` | **全量**影视点播（约 1 万条） | `vod...mp4?sign=` 直链；镜像条目带 `#EXTVLCOPT:http-header=sign:` |
+| `vod.m3u8` | **全量**影视（约 1 万条，推荐） | `vod...mp4?sign=` 直链；`#EXTGRP:` 按「电视剧/剧名」「电影/栏目」分组 |
+| `vod-tv.m3u8` | 电视剧子集 | 按剧名分组，多集合并 |
+| `vod-movie.m3u8` | 电影 + 栏目子集 | 按栏目分组 |
+| `groups.txt` | 分组清单 | 组名 → 条数 → 代表标题 |
 
-**直播一律导出完整 m3u8，不再导出 ts 分片**：`storage/geHuaLive?code=xxx` 带 sign 请求头会 302 跳到 `audiovisual.vsd.gehua.net.cn/live/<频道>.m3u8?auth_key=…`——这个完整 m3u8 把认证内嵌在 URL，播放器拉它会自己取最新分片，不会因 HLS 窗口滚动而 404。脚本在 `checkPlay()` 里把第一跳 `finalUrl` 记为 `masterUrl` 供导出使用。旧版导出的单个 `.ts` 只有几分钟窗口、很快失效，已修复。
+**影视分组依据**：采集时把服务端原生元数据写进 addrs（`vk`=kind、`vg`=group/剧名、`vb`=栏目名）。`exportPlaylists()` 据此把电视剧按剧名归组（多集归入同一 `#EXTGRP:电视剧/<剧名>`），电影/纪录片按所属栏目归组。分组写成标准 `#EXTGRP:` 标签，IPTVChecker 导出 CSV 的 `Group Name` 列会据此显示分组（不再是 `Unknown Group`）。
 
-**影视全量**：地址在采集阶段 `api` 记录的 `addrs[]` 里就是全量的（vod 已带 sign），导出直接从这里汇总，不依赖 playback 的同类抽样——不会只剩 23 条代表。
+**直播一律导出完整 m3u8，不再导出 ts 分片**：`storage/geHuaLive?code=xxx` 带 sign 请求头会 302 跳到完整 CDN m3u8（`auth_key` 内嵌 URL），脚本记录 `masterUrl` 供导出；播放器拉它自己取最新分片，不会因 HLS 窗口滚动而 404。
 
-**文件头时效**：每个 m3u8 头部写 `生成时间` 与 `预计失效时间`。直播 `auth_key` 是绝对到期时刻可精确解析；影视 vod 的 `sign` 是 AES 密文看不到 time，按生成时刻 + 6h 保守估计。
+**文件头时效**：每个列表头部写 `生成时间` 与 `预计失效时间`（剔除陈旧/超长异常值后取主流最早者）。**自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交。
 
-**三个限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md)）：
+**限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md) 与 [05 · 直播 403 诊断](05-直播403诊断与App抓包协作.md)）：
+1. **时效**：auth_key / sign 过期返回 403，重跑 `--export`（或等 workflow）。
+2. **UA 黑名单**：gehua CDN 拒浏览器内核与 `reqwest`/`ffprobe` UA（IPTVChecker 默认 UA 会中招，本轮 43 条）；VLC/curl/native UA 可播。需在 IPTVChecker 设置里改成 App 白名单 UA——抓 App UA 的 frida/抓包步骤见 docs/05。
+3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，标 `#EXTVLCOPT:http-header=sign:`，个别播放器不支持——vod 直链才是主力。
 
-1. **时效**：auth_key / sign 数小时后过期，播放列表需重新导出（头部给出预计失效时间，过期重跑）。
-2. **UA 黑名单**：gehua CDN 拒 `Mozilla/5.0`/`Chrome/` 开头 UA，VLC/curl 默认 UA 可播，浏览器内核/WebView 会 403。
-3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，普通播放器未必发送 `EXTVLCOPT`，这类条目可能播不了——vod 直链才是主力。
+沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `200 m3u8`、点播 `206 video/mp4`，魔数正确即视为可播。
 
 沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `206 video/mp2t`、点播 `206 video/mp4`，魔数正确即视为可播。

@@ -16,7 +16,10 @@ china-audiovisual-protocol/
 │   ├── 01-接口明细.md             所有接口：作用/URL/头/认证/参数/响应结构/curl 示例
 │   ├── 02-认证体系-从分析到实现.md  sign + token + CDN 防盗链的分析与代码落地
 │   ├── 03-curl验证示例.md          各接口与播放地址的可复制 curl + 失败对照实验
-│   └── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
+│   ├── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
+│   └── 05-直播403诊断与App抓包协作.md  gehua UA 黑名单诊断 + frida/抓包步骤
+├── .github/workflows/
+│   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
 ├── src/                           核心实现（可运行代码）
 │   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）
 │   ├── cn_sign.py                 sign 生成工具（Python / pycryptodome）
@@ -27,13 +30,17 @@ china-audiovisual-protocol/
 │   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
 ├── out/                           --export 生成的本地播放列表（已提交，含时效地址，见下方说明）
 │   ├── live.m3u8                  直播完整 m3u8 直链（可持续播放）
-│   ├── vod.m3u8                   影视全量 vod 直链
+│   ├── vod.m3u8                   影视全量直链（#EXTGRP 按剧名/栏目分组，推荐）
+│   ├── vod-tv.m3u8                电视剧子集（按剧名分组）
+│   ├── vod-movie.m3u8             电影 + 栏目子集（按栏目分组）
+│   ├── groups.txt                 分组清单
 │   └── 说明.txt                   生成时间与 403 排查提示
-│   （注：地址含真实 auth_key，有时效；本仓库为私有，按需提交快照，过期重跑 --export）
+│   （注：地址含真实 auth_key，有时效；本仓库为私有，由 workflow 定时刷新）
 └── research/tools/                分析工具（Frida hook / 脱壳 / 取证）
     ├── crypto_hook.js             hook SecretKeySpec + Cipher，抓 sign 密钥与明文
     ├── ssl_probe.js               hook SSL_write/read，TLS 层明文探针
     ├── token_probe.js             hook SP/Base64/Cipher，追踪 token 来源
+    ├── play_header_probe.js       hook 播放器请求头，抓 App 播放用的白名单 UA（见 docs/05）
     ├── dex_dump_v3.js             内存 dex dump（frida 路线）
     ├── unpack_app.py              内存 dump / frida 脱壳
     ├── token_forensics.py         本地存储 token 形态取证
@@ -57,26 +64,31 @@ china-audiovisual-protocol/
 | 单板块冒烟 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
 | 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
 | 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
-| **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/live.m3u8` + `out/vod.m3u8` |
+| **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/live.m3u8` + 分组的 vod 列表 |
 
 > 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
 
 ### 本地播放列表导出（`--export <dir>`）
 
-巡检结束后，把地址写成两个标准 m3u8 播放列表，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+巡检结束后，把地址写成标准 m3u8 播放列表，VLC / mpv / PotPlayer / IPTVChecker 直接打开即可本地播放测试：
 
-| 文件 | 内容 | URL 形态 |
+| 文件 | 内容 | URL 形态 / 分组 |
 | --- | --- | --- |
-| `out/live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），播放器自己拉最新分片、可持续播放 |
-| `out/vod.m3u8` | **全量**影视点播 | `vod...mp4?sign=` 直链（认证在 query）；镜像另标 `EXTVLCOPT` |
+| `out/live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），可持续播放 |
+| `out/vod.m3u8` | **全量**影视，推荐用这个 | `vod...mp4?sign=` 直链；用标准 `#EXTGRP:` 按「电视剧/剧名」「电影/栏目」分组 |
+| `out/vod-tv.m3u8` | 电视剧子集 | 按剧名分组，多集合并到同一剧名 |
+| `out/vod-movie.m3u8` | 电影 + 栏目子集 | 按所属栏目/专题分组 |
+| `out/groups.txt` | 分组清单（组名 → 条数 → 代表标题） | — |
 | `out/说明.txt` | 生成时间、预计失效时间、条数、403 排查提示 | — |
 
-- **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到 `audiovisual.vsd.gehua.net.cn/live/…/CCTV1HD_1200.m3u8?auth_key=…`，脚本记下该最终直链（`masterUrl`），播放器拉它自己取最新分片，不会因 HLS 窗口滚动而 404。（旧版本导出的分片只有几分钟窗口、很快失效，已修复。）
-- **影视全量导出**：直接从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条 vod），不依赖 playback 的同类抽样——所以不会只有 23 条代表。
-- **文件头写明时效**：`生成时间` + `预计失效时间`。直播的 `auth_key` 是 CDN 写入的绝对到期时刻、可精确解析；影视 vod 的 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。列表过期表现是 CDN 返回 403，届时重跑即可。
-- 沙箱无 GUI 播放器，已用 `curl` + VLC UA 验证导出地址返回 `200/206` + 正确媒体类型。
+- **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到完整 CDN m3u8 直链，脚本记下该最终直链（`masterUrl`），不会因 HLS 窗口滚动而 404。
+- **影视全量 + 分组**：从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条），用服务端原生元数据 `kind`/`group`/栏目名分组——电视剧按剧名（多集合并），电影与纪录片等按所属栏目。分组写成标准 `#EXTGRP:`，IPTVChecker 导出 CSV 的 `Group Name` 列会据此显示分组（不再是 `Unknown Group`）。
+- **文件头写明时效**：`生成时间` + `预计失效时间`。直播 `auth_key` 可精确解析；影视 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。
+- **自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交，避免 auth_key/sign 过期。也可在 Actions 页面手动触发。
 
-**本次全量导出实测（2026-12-12 14:20）**：`live.m3u8` **133 条**（全部完整 m3u8、0 分片，首/中/尾抽查均 200）、`vod.m3u8` **9987 条**（9985 vod 直链 + 2 镜像，首/中/尾抽查均 206）。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后 24 分钟到期，vod 按 +6h 保守估计。
+> ⚠️ **直播 UA 黑名单**：gehua CDN 用 Tengine UA ACL，只放行 VLC/curl/mpv/native 播放器 UA，拒绝浏览器内核与 `reqwest`/`ffprobe` UA。IPTVChecker 默认 UA 会对其中的 gehua 频道报 403（本轮 43 条），需在 IPTVChecker 设置里改成 App 的白名单 UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)，内含 frida / 抓包步骤。
+
+**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每 2 小时刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后几十分钟到期，vod 按 +6h 保守估计。**当前快照见 out/ 下文件头。**
 
 ### 依赖
 

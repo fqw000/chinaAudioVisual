@@ -1,0 +1,73 @@
+name: 定时刷新播放列表 (out/)
+
+# 目的：token / sign / auth_key 都有时效（直播 auth_key 通常几十分钟，vod sign 数小时），
+# 定时重跑巡检并覆盖 out/，保证列表里的认证信息始终是新鲜的，测试时不会因为过期而 403。
+
+on:
+  schedule:
+    # 每 2 小时跑一次（UTC）。整数点错开高峰，避开整点的 WAF 限流。
+    - cron: '17 */2 * * *'
+  workflow_dispatch: # 允许在 Actions 页面手动触发（改完脚本后可立即验证）
+
+# 用仓库内置 GITHUB_TOKEN 提交，不要把个人 PAT 写进仓库或 workflow。
+permissions:
+  contents: write
+
+concurrency:
+  group: update-playlists
+  cancel-in-progress: false # 跑了一半不要取消，避免写出半截文件
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 运行巡检并导出播放列表
+        # 脚本内部自行 POST getVisitor 现取 token、现签 sign、现取带 auth_key 的直播直链。
+        # --quiet 只打错误与汇总，避免日志里出现完整 curl/token（日志虽私有也不留痕）。
+        # 失败时不让 workflow 直接终止——保留上一次的 out/，下一步据此决定是否提交。
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node src/cnav-probe.js --export out --quiet 2>&1 | tee /tmp/export.log
+          echo "EXIT=${PIPESTATUS[0]}"
+          grep -E '播放列表已导出|网络请求总计|自检结论' /tmp/export.log || true
+
+      - name: 校验产物完整性
+        # 至少要有 live.m3u8 且非空，才允许提交；防止异常时把空文件/半截文件提交上去。
+        id: verify
+        run: |
+          ok=1
+          for f in live.m3u8 vod.m3u8 vod-tv.m3u8 vod-movie.m3u8 groups.txt 说明.txt; do
+            if [ ! -s "out/$f" ]; then echo "缺少或空文件: out/$f"; ok=0; fi
+          done
+          if [ "$ok" = "1" ]; then
+            echo "校验通过：$(grep -c '^http' out/live.m3u8) 直播 / $(grep -c '^http' out/vod.m3u8) 影视"
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "校验失败：保留上次 out/，本次不提交"
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 提交并推送更新
+        if: steps.verify.outputs.valid == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- out/; then
+            echo "out/ 无变化，跳过提交"
+            exit 0
+          fi
+          git add out/
+          TS="$(date -u '+%Y-%m-%d %H:%M UTC')"
+          git commit -m "chore: 定时刷新播放列表 ($TS)" || exit 0
+          git push
+          echo "已推送更新：$TS"

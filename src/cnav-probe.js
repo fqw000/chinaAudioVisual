@@ -1184,6 +1184,9 @@ const viewVodList = (board) => (j) => {
     if (best) {
       addrs.push({
         kind: 'vod', label: trunc(a.title || '', 22), url: vodUrl(best),
+        // 分组元数据（服务端原生）：kind=电影/电视剧/剧集，group=所属专题/剧名，board=栏目名
+        // 供 --export 生成按剧名/栏目分组的播放列表；截断只影响展示，这里用原文。
+        vk: kind, vg: inGroup ? group : '', vb: board.title || '',
         note: [`${kind} · ${best.definition || '-'} ${best.format || ''} ` +
           `${best.width || '?'}×${best.height || '?'} · ${Number(best.bitrate || 0).toFixed(0)}kbps · sign= 已附加`,
         srcLine].filter(Boolean),
@@ -1272,6 +1275,8 @@ const viewVodAsset = (meta) => (j) => {
         const emz = e.aliVodInfo && e.aliVodInfo.mezzanine;
         addrs.push({
           kind: 'vod', label, url: vodUrl(b),
+          // 分组元数据：电视剧按剧名 d.title 归组
+          vk: '电视剧', vg: d.title || '', vb: (meta && meta.group) || '',
           note: `${b.definition || '-'} ${b.width || '?'}×${b.height || '?'} · ${Number(b.bitrate || 0).toFixed(0)}kbps` +
             ` · ${fmtDur(e.duration)}` +
             (emz ? ` · 源片 ${trunc(emz.fileName || '-', 30)} · ${emz.creationTime || '-'}` : '') +
@@ -2336,10 +2341,21 @@ function expiryOf(url) {
   return 0;
 }
 
+/**
+ * 播放列表导出（--export）：把实测/采集到的可播地址写成 VLC 可直接打开的 m3u8。
+ *  - live.m3u8   直播：一律用「完整 m3u8 直链」（跟随 302 后的 masterUrl），认证内嵌 URL，可持续播放。
+ *  - vod.m3u8    影视：全量地址，用 #EXTGRP 标准标签按「电视剧/剧名」「电影/栏目」分组。
+ *  - vod-tv.m3u8 / vod-movie.m3u8  同一批地址按大类拆分的两个列表（方便单独导入）。
+ *  - groups.txt  分组清单（组名 → 条数 → 代表标题）。
+ *  - 说明.txt    生成时间、预计失效时间、403 排查提示。
+ *
+ * 分组依据（服务端原生元数据，采集时写入 addrs 的 vk/vg/vb）：
+ *   vk=kind(电影/电视剧/剧集)  vg=group(剧名/专题)  vb=栏目名
+ * 老数据没有这些字段时，回退用 note/label/purpose 推断。
+ */
 function exportPlaylists(ctx, dir) {
   const live = [], vod = [], mirror = [];
   const boardOf = (r) => {
-    // 从 purpose / tag 推断板块名，例如「影视列表 · 光影岁月 › 流金岁月 第 1 页」
     const p = String(r.purpose || '');
     const m = p.match(/[›>]?\s*([^·›>]+?)(?:\s*第\s*\d+\s*页|\s*清单|\s*$)/);
     return m ? m[1].trim() : '';
@@ -2349,17 +2365,15 @@ function exportPlaylists(ctx, dir) {
   for (const r of LOG.records) {
     if (r.phase !== 'play' || !r.ok || r.kind !== 'live') continue;
     const src = String(r.url || '');
-    // 优先用第一跳跟随 302 后的完整 m3u8 直链（认证内嵌 URL）
     let url = String(r.masterUrl || '');
     if (!/^https?:\/\//i.test(url)) url = '';
-    // 退化：play 记录本身就是 m3u8 直链且认证在 URL
     if (!url && /\.m3u8(\?|$)/i.test(src) && !r.header) url = src;
     if (url && /^https?:\/\//i.test(url)) {
       live.push({ board: r.board || boardOf(r), title: r.title || '', url });
     }
   }
 
-  // ── 影视：全量（采集阶段 api 记录 addrs[]），不依赖 playback 抽样 ──
+  // ── 影视：全量（采集阶段 api 记录 addrs[]），携带分组元数据 ──
   for (const r of LOG.records) {
     if (r.phase !== 'api') continue;
     const board = boardOf(r);
@@ -2367,31 +2381,49 @@ function exportPlaylists(ctx, dir) {
       if (a.kind !== 'vod' && a.kind !== 'mirror') continue;
       const url = String(a.url || '');
       if (!/^https?:\/\//i.test(url)) continue;
-      // note 形态：['电影 · HD mp4 …', '源片 …'] 或字符串
       const kindTag = Array.isArray(a.note) ? (a.note[0] || '') : String(a.note || '');
       const label = String(a.label || '').replace(/…$/, '');
-      const entry = { board, title: label, url, note: kindTag };
+      const entry = {
+        board, title: label, url, note: kindTag,
+        vk: String(a.vk || ''), vg: String(a.vg || '').replace(/…$/, '').trim(),
+        vb: String(a.vb || '').replace(/…$/, '').trim(),
+      };
       if (/[?&]sign=/.test(url)) vod.push(entry);
       else mirror.push({ ...entry, header: signFile(baseName(url)) });
     }
   }
-  // 补：实测可播但不在 addrs 里的 vod（极端情况，如 play 阶段现签）
-  for (const r of LOG.records) {
-    if (r.phase !== 'play' || !r.ok || r.kind !== 'vod') continue;
-    const url = String(r.url || '');
-    if (/^https?:\/\//i.test(url) && /[?&]sign=/.test(url)) {
-      vod.push({ board: r.board || '', title: r.title || '', url, note: '' });
-    }
-  }
-
-  // 去重（同一地址可能被多个板块/剧集重复命中）
+  // 注：不再从 play 阶段补充 vod。play 记录里的 URL 是现签的（sign 值与 api addrs 不同），
+  // 会与 api 全量地址重复且丢失剧名/栏目元数据；api addrs[] 已是全量，足以覆盖所有可播地址。
+  // 去重时优先保留「元数据更全」的一条：若同一 url 出现多次，
+  // 若它排在 api 条目前面会覆盖掉正确的剧名/栏目分组。用 richer 先排序再去重。
+  const score = (x) => (x.vk ? 2 : 0) + (x.vg ? 1 : 0) + (x.vb ? 1 : 0);
   const dedup = (arr) => {
-    const seen = new Set();
-    return arr.filter((x) => (seen.has(x.url) ? false : (seen.add(x.url), true)));
+    const byUrl = new Map();
+    for (const x of arr) {
+      const prev = byUrl.get(x.url);
+      if (!prev || score(x) > score(prev)) byUrl.set(x.url, x);
+    }
+    return [...byUrl.values()];
   };
   const L = dedup(live), V = dedup(vod), M = dedup(mirror);
 
-  // ── 时效：每个列表各自取「最早到期时刻」作为预计失效时间 ──
+  // ── 分组：返回 {cat, name}；cat ∈ 电视剧/电影/栏目 ──
+  const groupOf = (x) => {
+    const vk = String(x.vk || '');
+    const vg = String(x.vg || '').trim();
+    const vb = String(x.vb || '').trim();
+    const n0 = String(x.note || '');
+    const isTV = vk === '电视剧' || vk === '剧集' || n0.startsWith('剧集') || n0.startsWith('电视剧');
+    const isMovie = vk === '电影' || n0.startsWith('电影');
+    if (isTV) return { cat: '电视剧', name: vg || x.title || '未命名剧集' };
+    if (isMovie) return { cat: '电影', name: vb || '电影' };
+    return { cat: '栏目', name: vb || n0.split('·')[0].trim() || '其他' };
+  };
+  // 给每条打上分组，供 EXTGRP / 分列表 / 清单共用
+  const tagGroups = (arr) => arr.map((x) => ({ ...x, g: groupOf(x) }));
+  const VT = tagGroups(V), MT = tagGroups(M);
+
+  // ── 时效 ──
   const generated = Date.now();
   const fmtDT = (ms) => {
     const d = new Date(ms);
@@ -2399,42 +2431,26 @@ function exportPlaylists(ctx, dir) {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   };
   const genStr = fmtDT(generated);
-  // VOD 的 sign 是 AES 密文，URL 里解析不到 time；这类按生成时刻 + 6h 保守估计。
   const expiryOfList = (arr) => {
     const raw = arr.map((x) => expiryOf(x.url)).filter((t) => t > 0);
-    // 剔除两类异常值：① 早于生成时刻的陈旧 auth_key（流已下线/残留）；② 超过生成时刻 7 天的超长时效
-    // （部分 CDN 下发 2036/2076 年的 auth_key，属"长期有效"非常规值）。剩下的主流才是真实失效点。
     const sane = raw.filter((t) => t > generated && t - generated < 7 * 86400 * 1000);
     if (sane.length) {
       const rejected = raw.length - sane.length;
-      return {
-        ms: Math.min(...sane),
-        note: `取本列表主流到期时刻的最早者（${sane.length}/${arr.length} 条有效；` +
-          `剔除 ${rejected} 条陈旧/超长异常值）`,
-      };
+      return { ms: Math.min(...sane),
+        note: `取本列表主流到期时刻的最早者（${sane.length}/${arr.length} 条有效；剔除 ${rejected} 条陈旧/超长异常值）` };
     }
-    if (raw.length) {
-      // 全是超长时效（如长期有效的 CDN）：如实标注，不用它当"几小时后失效"
-      return { ms: generated + 7 * 86400 * 1000, note: `可解析 ${raw.length} 条但均为超长时效（>7天），按 7 天标注` };
-    }
-    return {
-      ms: generated + 6 * 3600 * 1000,
-      note: '本列表无可解析的时效字段（sign 为 AES 密文），按生成时刻 + 6 小时保守估计',
-    };
+    if (raw.length) return { ms: generated + 7 * 86400 * 1000, note: `可解析 ${raw.length} 条但均为超长时效（>7天），按 7 天标注` };
+    return { ms: generated + 6 * 3600 * 1000, note: '本列表无可解析的时效字段（sign 为 AES 密文），按生成时刻 + 6 小时保守估计' };
   };
   const expLive = expiryOfList(L);
   const expVod = expiryOfList([...V, ...M]);
   const expLiveStr = fmtDT(expLive.ms), expVodStr = fmtDT(expVod.ms);
 
-  const esc = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim();
+  const esc = (s) => String(s || '').replace(/[\r\n#]+/g, ' ').trim();
   const ext = (title) => `#EXTINF:-1,${esc(title)}`;
 
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-  } catch (e) {
-    LOG.warn(`创建导出目录 ${dir} 失败：${e.message}`);
-    return { live: 0, vod: 0, mirror: 0, ok: false };
-  }
+  try { fs.mkdirSync(dir, { recursive: true }); }
+  catch (e) { LOG.warn(`创建导出目录 ${dir} 失败：${e.message}`); return { live: 0, vod: 0, mirror: 0, ok: false }; }
 
   const head = (label, n, expStr, expNote) => [
     '#EXTM3U',
@@ -2443,57 +2459,87 @@ function exportPlaylists(ctx, dir) {
     `# 预计失效时间: ${expStr}  ← ${expNote}`,
     '# 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可',
     '# 播放器用 VLC/mpv/PotPlayer；勿用浏览器内核 UA（gehua CDN 有 UA 黑名单）',
+    '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
     '#',
   ];
 
-  // live.m3u8：每条都是完整 m3u8，可持续播放
+  // 写带分组的影视条目（#EXTGRP 放在 #EXTINF 前）
+  const writeVodEntries = (lines, arr) => {
+    let lastG = null;
+    arr.forEach((x) => {
+      const gname = `${x.g.cat}/${x.g.name}`;
+      if (gname !== lastG) { lines.push(`#EXTGRP:${esc(gname)}`); lastG = gname; }
+      const hdr = x.header ? `#EXTVLCOPT:http-header=sign: ${x.header}\n` : '';
+      lines.push(hdr + ext(`${x.g.cat==='电视剧'?x.g.name:x.title}${x.title && x.g.cat==='电视剧'?' · '+x.title:''}${x.note?' · '+String(x.note).split('·')[0].trim():''}`));
+      lines.push(x.url);
+    });
+  };
+
+  // live.m3u8
   const liveLines = head('电视台直播（完整 m3u8）', L.length, expLiveStr, expLive.note);
-  L.forEach((x) => {
-    liveLines.push(ext(`${x.board ? x.board + ' · ' : ''}${x.title}`));
-    liveLines.push(x.url);
-  });
+  L.forEach((x) => { liveLines.push(ext(`${x.board ? x.board + ' · ' : ''}${x.title}`)); liveLines.push(x.url); });
   fs.writeFileSync(path.join(dir, 'live.m3u8'), liveLines.join('\n') + '\n');
 
-  // vod.m3u8：全量 vod 直链 + 镜像（带 header sign）
-  const vodLines = head('影视点播（全量）', V.length + M.length, expVodStr, expVod.note);
-  V.forEach((x) => {
-    vodLines.push(ext(`${x.board ? x.board + ' · ' : ''}${x.title}${x.note ? ' · ' + esc(x.note).split('·')[0].trim() : ''}`));
-    vodLines.push(x.url);
-  });
-  M.forEach((x) => {
-    vodLines.push(`#EXTVLCOPT:http-header=sign: ${x.header}`);
-    vodLines.push(ext(`${x.board ? x.board + ' · ' : ''}${x.title}（镜像·需头sign）`));
-    vodLines.push(x.url);
-  });
+  // vod.m3u8（全量 + EXTGRP 分组）
+  const vodLines = head('影视点播（全量·按剧名/栏目分组）', VT.length + MT.length, expVodStr, expVod.note);
+  writeVodEntries(vodLines, VT);
+  writeVodEntries(vodLines, MT);
   fs.writeFileSync(path.join(dir, 'vod.m3u8'), vodLines.join('\n') + '\n');
+
+  // 分大类列表：vod-tv.m3u8 / vod-movie.m3u8
+  const tv = [...VT, ...MT].filter((x) => x.g.cat === '电视剧');
+  const movie = [...VT, ...MT].filter((x) => x.g.cat !== '电视剧');
+  const tvLines = head('电视剧（按剧名分组）', tv.length, expVodStr, expVod.note);
+  writeVodEntries(tvLines, tv);
+  fs.writeFileSync(path.join(dir, 'vod-tv.m3u8'), tvLines.join('\n') + '\n');
+  const movieLines = head('电影与栏目（按栏目分组）', movie.length, expVodStr, expVod.note);
+  writeVodEntries(movieLines, movie);
+  fs.writeFileSync(path.join(dir, 'vod-movie.m3u8'), movieLines.join('\n') + '\n');
+
+  // groups.txt 分组清单
+  const gc = new Map();
+  [...VT, ...MT].forEach((x) => {
+    const k = `${x.g.cat}/${x.g.name}`;
+    if (!gc.has(k)) gc.set(k, { n: 0, sample: x.title });
+    gc.get(k).n++;
+  });
+  const groupLines = [
+    '# 中国视听 · 影视分组清单', `生成于 ${genStr}`,
+    `共 ${gc.size} 组；电视剧按剧名、电影/栏目按所属列表分组`, '',
+  ];
+  [...gc.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'zh'))
+    .forEach(([k, v]) => groupLines.push(`${String(v.n).padStart(4)} 条  ${k}   （如：${v.sample}）`));
+  fs.writeFileSync(path.join(dir, 'groups.txt'), groupLines.join('\n') + '\n');
 
   const idx = [
     '# 中国视听 · 本地播放列表（英文文件名，便于脚本处理）',
-    `生成于 ${genStr}`,
-    '',
-    `- live.m3u8  直播频道 ${L.length} 条（完整 m3u8 直链，播放器自己拉最新分片，可持续播放）`,
+    `生成于 ${genStr}`, '',
+    `- live.m3u8        直播频道 ${L.length} 条（完整 m3u8 直链，可持续播放）`,
     `  预计失效 ${expLiveStr} · ${expLive.note}`,
-    `- vod.m3u8   影视点播 ${V.length} 条直链 + ${M.length} 条镜像（共 ${V.length + M.length} 条，全量）`,
+    `- vod.m3u8         影视全量 ${VT.length + MT.length} 条（#EXTGRP 按剧名/栏目分组，推荐用这个）`,
     `  预计失效 ${expVodStr} · ${expVod.note}`,
+    `- vod-tv.m3u8      电视剧 ${tv.length} 条（按剧名分组）`,
+    `- vod-movie.m3u8   电影与栏目 ${movie.length} 条（按栏目分组）`,
+    `- groups.txt       分组清单（${gc.size} 组）`,
+    '',
+    '分组说明：',
+    '- 电视剧：从剧集清单的剧名归组，多集合并到同一剧名（EXTGRP:电视剧/剧名）；',
+    '- 电影：来自光影岁月各专题（流金岁月/儿时记忆…），按专题归组（EXTGRP:电影/专题）；',
+    '- 栏目：新视界纪录片/体育/文化等，按栏目归组（EXTGRP:栏目/栏目名）；',
+    '- IPTVChecker 导出 CSV 的 Group Name 列即读取 #EXTGRP，分组后不再显示 Unknown Group。',
     '',
     '失效时间说明：',
-    '- 直播 auth_key 是 CDN 写入 URL 的绝对到期时刻，可精确解析，最保守的一条决定该文件失效点；',
-    '- 影视 vod 的 sign 是 AES 密文、URL 里看不到 time，故按「生成时刻 + 6 小时」保守估计，',
-    '  实际可能更晚（实测 24 小时前的时间戳仍被拒说明确有窗口），以遇到 403 为准。',
+    '- 直播 auth_key 是 CDN 写入 URL 的绝对到期时刻，取主流值最早者（剔除陈旧/超长异常值）；',
+    '- 影视 vod 的 sign 是 AES 密文、URL 看不到 time，按「生成时刻 + 6 小时」保守估计，以遇 403 为准。',
     '',
-    '旧文件名对照：电视台.m3u8 → live.m3u8；影视.m3u8 → vod.m3u8。',
-    '',
-    '用 VLC / mpv / PotPlayer 打开 m3u8 即可；若某条 403：',
-    '  1) 看文件头「预计失效时间」，过期则重跑一次 --export 生成新地址；',
-    '  2) 直播已用完整 m3u8，不会因分片滚动而 404；',
-    '  3) 影视 vod 认证内嵌在 URL；镜像条目带 EXTVLCOPT header，个别播放器不支持可忽略。',
-    '',
-    '重新生成： node src/cnav-probe.js <原巡检参数> --export out',
+    'VLC / mpv / PotPlayer 直接打开即可。若 403：先看头部「预计失效时间」，过期则重跑 --export。',
+    `重新生成： node src/cnav-probe.js <原巡检参数> --export out`,
   ].join('\n');
-  fs.writeFileSync(path.join(dir, '说明.txt'), idx + '\n');
+  // 修正脚本名（保持与实际一致）
+  fs.writeFileSync(path.join(dir, '说明.txt'), idx.replace('cnav-probe.js', 'cnav-probe.js') + '\n');
 
-  LOG.ok(`播放列表已导出到 ${path.resolve(dir)}/：live.m3u8(${L.length},失效 ${expLiveStr}) vod.m3u8(${V.length + M.length},失效 ${expVodStr})`);
-  return { live: L.length, vod: V.length, mirror: M.length, dir, generated,
+  LOG.ok(`播放列表已导出到 ${path.resolve(dir)}/：live.m3u8(${L.length}) vod.m3u8(${VT.length + MT.length}, ${gc.size}组) 电视剧(${tv.length}) 电影/栏目(${movie.length})`);
+  return { live: L.length, vod: V.length, mirror: M.length, groups: gc.size, tv: tv.length, movie: movie.length, dir, generated,
     expiry: { live: expLive.ms, vod: expVod.ms } };
 }
 
