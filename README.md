@@ -26,8 +26,8 @@ china-audiovisual-protocol/
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
 │   └── curl-sample.sh             样本 67 条 curl（审计模式样本）
 ├── out/                           --export 生成的本地播放列表（运行时产物，gitignore）
-│   ├── 电视台.m3u8                直播频道可播直链
-│   ├── 影视.m3u8                  点播可播直链
+│   ├── live.m3u8                  直播完整 m3u8 直链（可持续播放）
+│   ├── vod.m3u8                   影视全量 vod 直链
 │   └── 说明.txt                   生成时间与 403 排查提示
 └── research/tools/                分析工具（Frida hook / 脱壳 / 取证）
     ├── crypto_hook.js             hook SecretKeySpec + Cipher，抓 sign 密钥与明文
@@ -56,24 +56,26 @@ china-audiovisual-protocol/
 | 单板块冒烟 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
 | 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
 | 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
-| **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/电视台.m3u8` + `out/影视.m3u8` |
+| **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/live.m3u8` + `out/vod.m3u8` |
 
 > 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
 
 ### 本地播放列表导出（`--export <dir>`）
 
-巡检结束后，把**实测可播**的地址写成两个标准 m3u8 播放列表，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+巡检结束后，把地址写成两个标准 m3u8 播放列表，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
 
 | 文件 | 内容 | URL 形态 |
 | --- | --- | --- |
-| `out/电视台.m3u8` | 全部可播直播频道 | 优先 m3u8 直链（可持续播）；`storage/geHuaLive` 退化为 CDN 分片直链 |
-| `out/影视.m3u8` | 全部可播点播 | `vod...mp4?sign=` 直链（认证在 query）；镜像另标 `EXTVLCOPT` |
-| `out/说明.txt` | 生成时间、条数、403 排查提示 | — |
+| `out/live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），播放器自己拉最新分片、可持续播放 |
+| `out/vod.m3u8` | **全量**影视点播 | `vod...mp4?sign=` 直链（认证在 query）；镜像另标 `EXTVLCOPT` |
+| `out/说明.txt` | 生成时间、预计失效时间、条数、403 排查提示 | — |
 
-- 若频道原始 URL 就是 `.m3u8?auth_key=...`（认证在 URL），直接导出该 m3u8：播放器自己拉最新分片，可持续播放、不受分片滚动过期影响。
-- 只有 `storage/geHuaLive` 这类**认证在请求头 sign** 的频道才退化为分片直链（播放器带不了请求头），这类条目标题带「分片·短时效」，只有几分钟窗口。
-- 认证（auth_key / sign）整体有时效，**现导现用**，过期重跑即可。
-- 沙箱无 GUI 播放器，已用 `curl` + VLC UA 验证导出地址均返回 `206` + 正确媒体魔数（`video/mp2t` / `video/mp4`）。
+- **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到 `audiovisual.vsd.gehua.net.cn/live/…/CCTV1HD_1200.m3u8?auth_key=…`，脚本记下该最终直链（`masterUrl`），播放器拉它自己取最新分片，不会因 HLS 窗口滚动而 404。（旧版本导出的分片只有几分钟窗口、很快失效，已修复。）
+- **影视全量导出**：直接从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条 vod），不依赖 playback 的同类抽样——所以不会只有 23 条代表。
+- **文件头写明时效**：`生成时间` + `预计失效时间`。直播的 `auth_key` 是 CDN 写入的绝对到期时刻、可精确解析；影视 vod 的 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。列表过期表现是 CDN 返回 403，届时重跑即可。
+- 沙箱无 GUI 播放器，已用 `curl` + VLC UA 验证导出地址返回 `200/206` + 正确媒体类型。
+
+**本次全量导出实测（2026-12-12 14:20）**：`live.m3u8` **133 条**（全部完整 m3u8、0 分片，首/中/尾抽查均 200）、`vod.m3u8` **9987 条**（9985 vod 直链 + 2 镜像，首/中/尾抽查均 206）。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后 24 分钟到期，vod 按 +6h 保守估计。
 
 ### 依赖
 

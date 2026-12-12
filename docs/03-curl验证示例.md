@@ -247,25 +247,27 @@ sed "s#curl -sS#curl -sS -o /dev/null -w '%{http_code} %{content_type}\\n'#" \
 
 ## 7. 导出本地播放列表（`--export`）
 
-巡检结束后用 `--export <dir>` 把**实测可播**地址写成两个标准 m3u8，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
+巡检结束后用 `--export <dir>` 把地址写成两个标准 m3u8，VLC / mpv / PotPlayer 直接打开即可本地播放测试：
 
 ```bash
 node src/cnav-probe.js --export out
-# → out/电视台.m3u8  out/影视.m3u8  out/说明.txt
+# → out/live.m3u8  out/vod.m3u8  out/说明.txt
 ```
 
 | 文件 | 内容 | URL 形态 |
 | --- | --- | --- |
-| `电视台.m3u8` | 全部可播直播频道 | 优先 m3u8 直链（认证内嵌，可持续播）；仅 `storage/geHuaLive` 退化为 CDN 分片直链 |
-| `影视.m3u8` | 全部可播点播 | `vod...mp4?sign=` 直链；镜像条目带 `#EXTVLCOPT:http-header=sign:` |
+| `live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），可持续播放 |
+| `vod.m3u8` | **全量**影视点播（约 1 万条） | `vod...mp4?sign=` 直链；镜像条目带 `#EXTVLCOPT:http-header=sign:` |
 
-**直播导出的两级策略**：
-- 频道原始 URL 是 `.m3u8?auth_key=...`（认证在 URL）→ 直接导出该 m3u8，播放器自己拉最新分片，**可持续播放**，不受分片滚动过期影响（实测 200 长时间有效）。
-- 只有 `storage/geHuaLive` 认证在请求头 `sign`，播放器带不了头会 403 → 脚本把首个 m3u8 展开成分片绝对 URL（`resolveHlsUri()` 保留 `ipcdn,` 前缀），认证在 URL query 里可直连，但**只有几分钟窗口**（标题标注「分片·短时效」）。
+**直播一律导出完整 m3u8，不再导出 ts 分片**：`storage/geHuaLive?code=xxx` 带 sign 请求头会 302 跳到 `audiovisual.vsd.gehua.net.cn/live/<频道>.m3u8?auth_key=…`——这个完整 m3u8 把认证内嵌在 URL，播放器拉它会自己取最新分片，不会因 HLS 窗口滚动而 404。脚本在 `checkPlay()` 里把第一跳 `finalUrl` 记为 `masterUrl` 供导出使用。旧版导出的单个 `.ts` 只有几分钟窗口、很快失效，已修复。
+
+**影视全量**：地址在采集阶段 `api` 记录的 `addrs[]` 里就是全量的（vod 已带 sign），导出直接从这里汇总，不依赖 playback 的同类抽样——不会只剩 23 条代表。
+
+**文件头时效**：每个 m3u8 头部写 `生成时间` 与 `预计失效时间`。直播 `auth_key` 是绝对到期时刻可精确解析；影视 vod 的 `sign` 是 AES 密文看不到 time，按生成时刻 + 6h 保守估计。
 
 **三个限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md)）：
 
-1. **时效**：auth_key / sign 数小时后过期，播放列表需重新导出（不要长期保存）。
+1. **时效**：auth_key / sign 数小时后过期，播放列表需重新导出（头部给出预计失效时间，过期重跑）。
 2. **UA 黑名单**：gehua CDN 拒 `Mozilla/5.0`/`Chrome/` 开头 UA，VLC/curl 默认 UA 可播，浏览器内核/WebView 会 403。
 3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，普通播放器未必发送 `EXTVLCOPT`，这类条目可能播不了——vod 直链才是主力。
 
