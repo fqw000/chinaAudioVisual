@@ -1,9 +1,9 @@
 #EXTM3U
-# 中国视听 · 电视台直播（完整 m3u8） · 132 条
-# 生成时间: 2026-12-12 15:40:46
-# 预计失效时间: 2026-12-12 18:03:24  ← 已按实测修正：auth_key 首字段为【签发时刻】(16:03)，真实到期=签发+2h；取主流最早者
-# 时效口径：gehua auth_key 首字段是【签发时刻】，实测有效期约 +2 小时（本文件已按此折算）；
-#   旧版曾把签发时刻误当到期时刻，标注比实际早约 2 小时——按旧标注判过期会误判，以遇 403 为准。
+# 中国视听 · 电视台直播（完整 m3u8） · 65 条
+# 生成时间: 2026-12-12 12:31:34
+# 预计失效时间: 2026-12-12 13:11:20  ← 取本列表主流到期时刻的最早者（9/65 条有效；剔除 15 条陈旧/超长异常值）
+# 时效口径：gehua auth_key 首字段是【签发时刻】，实测有效期约 +2 小时（本文件失效时间已按此折算）；
+#   旧版本曾把签发时刻误当到期时刻，标注比实际早约 2 小时——若按旧标注判过期会误判，以遇 403 为准。
 # 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可
 # ── 播放验证（UA 限制，重要）────────────────────────
 # gehua 直播 CDN 有 Tengine UA ACL（子串黑名单，大小写不敏感）：aptv/IPTVChecker 必须配置 UA 才能播
@@ -17,102 +17,14 @@
 # ──────────────────────────────────────────────────
 # 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选
 #
-#EXTINF:-1,总台频道 · CCTV-1综合
-http://audiovisual.vsd.gehua.net.cn/live/CCTV1HD_1200.m3u8?sign=test&auth_key=1797062604-0-0-7bad513aca80cc2c0dcf51fc65e5e9e8
-#EXTINF:-1,总台频道 · CCTV-2财经
-http://audiovisual.vsd.gehua.net.cn/live/CCTV2HD_1200.m3u8?sign=test&auth_key=1797062605-0-0-0701be71088d12b0090489d662454dfd
-#EXTINF:-1,总台频道 · CCTV-7国防军事
-http://audiovisual.vsd.gehua.net.cn/live/CCTV7HD_1200.m3u8?sign=test&auth_key=1797062606-0-0-59bda883e371ce603e8c3fe60e3d02e9
-#EXTINF:-1,总台频道 · CCTV-10科教
-http://audiovisual.vsd.gehua.net.cn/live/CCTV10HD_1200.m3u8?sign=test&auth_key=1797062606-0-0-e7b6c11af2c4b2bd793a3f3a5052f354
-#EXTINF:-1,总台频道 · CCTV-13新闻
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/CCTV13HD/ipcdn,CCTV13HD_1200K_live.m3u8?sign=test&auth_key=1797062607-0-0-62277873d830b9d0984264a5a30b8e1b
-#EXTINF:-1,总台频道 · CCTV-17农业农村
-http://audiovisual.vsd.gehua.net.cn/live/CCTV17HD_1200.m3u8?sign=test&auth_key=1797062608-0-0-a32beb85f0b579e186974d2b1f1269d6
-#EXTINF:-1,总台频道 · CGTN-中国国际电视台
-http://audiovisual.vsd.gehua.net.cn/live/CGTN_800.m3u8?sign=test&auth_key=1797062609-0-0-479408643960ace9a54475aa4eb658cf
 #EXTINF:-1,超高清频道 · 江苏卫视4K超高清
-https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=f81675138a24f4690f346b4d4a1bfa72&txTime=6B1D06DA
+https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=024579dd148b72cbf37508fdb385d7b3&txTime=6B1D47F8
 #EXTINF:-1,超高清频道 · 山东卫视4K超高清
-https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=4f69c189c7932be88b5aa631fedae8b7&t=1797059341
+https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=54abea8fee74326e94f344b1aefda41c&t=1797077358
 #EXTINF:-1,超高清频道 · 湖南卫视4K超高清
 http://hlsal-ldvt.qing.mgtv.com/nn_live/nn_x64/dWlwPTEyNy4wLjAuMSZ1aWQ9cWluZy1jbXMmbm5fdGltZXpvbmU9OCZjZG5leF9pZD1hbF9obHNfbGR2dCZ1dWlkPTliODY4NmU5ZTM2YzYwMmMmZT02OTE0NjA0JnY9MSZpZD1ITldTWkdTVCZzPTcwN2RiYTc2YzJjNmJmMTQ4MmUyZGYzOWU2NWM3YWFi/HNWSZGST.m3u8
 #EXTINF:-1,超高清频道 · 四川卫视4K超高清
-https://hcmmslivef.scgczm.com/live/4ksctv1.m3u8?auth_key=1797064410-0-0-c534fd68e8ad300a2941c06ffe8bb6e2
-#EXTINF:-1,卫视频道 · 北京卫视
-http://audiovisual.vsd.gehua.net.cn/live/BTV1HD_1200.m3u8?sign=test&auth_key=1797062617-0-0-9e5469d24e546caccc5a39f96596ba2e
-#EXTINF:-1,卫视频道 · 天津卫视
-http://audiovisual.vsd.gehua.net.cn/live/TianJinHD_1200.m3u8?sign=test&auth_key=1797062618-0-0-d5c97cb06e4a06a131c76e973ada69bd
-#EXTINF:-1,卫视频道 · 河北卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/HeBeiHD/ipcdn,HeBeiHD_1200K_live.m3u8?sign=test&auth_key=1797062619-0-0-7f58e4785dd93c22719e7d23947816bd
-#EXTINF:-1,卫视频道 · 山西卫视
-http://audiovisual.vsd.gehua.net.cn/live/SXTV-HDX1_1200.m3u8?sign=test&auth_key=1797062620-0-0-678825fc67ecfedb45058699c40cea07
-#EXTINF:-1,卫视频道 · 内蒙古卫视
-http://audiovisual.vsd.gehua.net.cn/live/NMGTV-HDX1_1200.m3u8?sign=test&auth_key=1797062620-0-0-291fbf7967416f798d135ce711e09992
-#EXTINF:-1,卫视频道 · 辽宁卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/LiaoNingHD/ipcdn,LiaoNingHD_1200K_live.m3u8?sign=test&auth_key=1797062621-0-0-002e8e3cc0fe01517f0b586cc385fd88
-#EXTINF:-1,卫视频道 · 吉林卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/JiLinWeiShiHD/ipcdn,JiLinWeiShiHD_1200K_live.m3u8?sign=test&auth_key=1797062622-0-0-2dda8442259bc747d0eee97d9c30ae89
-#EXTINF:-1,卫视频道 · 黑龙江卫视
-http://audiovisual.vsd.gehua.net.cn/live/HeiLongJiangHD_1200.m3u8?sign=test&auth_key=1797062622-0-0-29ce29ebcac6aa551b29803c1e5996b2
-#EXTINF:-1,卫视频道 · 东方卫视
-http://audiovisual.vsd.gehua.net.cn/live/DongFangHD_1200.m3u8?sign=test&auth_key=1797062623-0-0-493d6ec2f67ccee203c5fac10efe6308
-#EXTINF:-1,卫视频道 · 江苏卫视
-http://audiovisual.vsd.gehua.net.cn/live/JiangSuHD_1200.m3u8?sign=test&auth_key=1797062624-0-0-391ac91721b77ae41f471da102b4513a
-#EXTINF:-1,卫视频道 · 浙江卫视
-http://audiovisual.vsd.gehua.net.cn/live/ZheJiangHD_1200.m3u8?sign=test&auth_key=1797062624-0-0-511938f06eca8beb454bbf61bae997bd
-#EXTINF:-1,卫视频道 · 安徽卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/AnHuiHD/ipcdn,AnHuiHD_1200K_live.m3u8?sign=test&auth_key=1797062625-0-0-7c0a8db921cf0cde6e917b0652569619
-#EXTINF:-1,卫视频道 · 东南卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/FuJianDongNanHD/ipcdn,FuJianDongNanHD_1200K_live.m3u8?sign=test&auth_key=1797062625-0-0-c8e3b553d1451871b128e2453daba470
-#EXTINF:-1,卫视频道 · 江西卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/JiangXiHD/ipcdn,JiangXiHD_1200K_live.m3u8?sign=test&auth_key=1797062626-0-0-c70d9eb435a4491445bc7220f7b777dc
-#EXTINF:-1,卫视频道 · 山东卫视
-http://audiovisual.vsd.gehua.net.cn/live/ShanDongHD_1200.m3u8?sign=test&auth_key=1797062627-0-0-a685cf1df1a1059d172657af6c303f2e
-#EXTINF:-1,卫视频道 · 河南卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/HeNanHD/ipcdn,HeNanHD_1200K_live.m3u8?sign=test&auth_key=1797062627-0-0-14a7e5284dfd07bb61938f086ba39b1b
-#EXTINF:-1,卫视频道 · 湖北卫视
-http://audiovisual.vsd.gehua.net.cn/live/HuBeiHD_1200.m3u8?sign=test&auth_key=1797062628-0-0-20a47310f97dd50709e21b7e6f433300
-#EXTINF:-1,卫视频道 · 湖南卫视
-http://audiovisual.vsd.gehua.net.cn/live/HuNanHD_1200.m3u8?sign=test&auth_key=1797062629-0-0-28122db0f9a461c4fdf78673cfbe5491
-#EXTINF:-1,卫视频道 · 广东卫视
-http://audiovisual.vsd.gehua.net.cn/live/GuangDongHD_1200.m3u8?sign=test&auth_key=1797062629-0-0-738dea704568889d23b919e70ca763fd
-#EXTINF:-1,卫视频道 · 广西卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/GuangXiHD/ipcdn,GuangXiHD_1200K_live.m3u8?sign=test&auth_key=1797062630-0-0-8eec07f243e2ef60af9ca05aa68926d1
-#EXTINF:-1,卫视频道 · 海南卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/LvYouWeiShiHD/ipcdn,LvYouWeiShiHD_1200K_live.m3u8?sign=test&auth_key=1797062631-0-0-8501272fd9ce3b1908fdecf21436d815
-#EXTINF:-1,卫视频道 · 重庆卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/ChongQingHD/ipcdn,ChongQingHD_1200K_live.m3u8?sign=test&auth_key=1797062631-0-0-79ac8a61fde0e51186f2ce2f89494c72
-#EXTINF:-1,卫视频道 · 四川卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/SiChuanHD/ipcdn,SiChuanHD_1200K_live.m3u8?sign=test&auth_key=1797062632-0-0-406b590145e275dda2e31f125c14012f
-#EXTINF:-1,卫视频道 · 贵州卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/GuiZhouHD/ipcdn,GuiZhouHD_1200K_live.m3u8?sign=test&auth_key=1797062633-0-0-fa12232e77fe5e4a9b4efff0383304c8
-#EXTINF:-1,卫视频道 · 云南卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/YunNanHD/ipcdn,YunNanHD_1200K_live.m3u8?sign=test&auth_key=1797062633-0-0-856626c558976597e76444ef7196b790
-#EXTINF:-1,卫视频道 · 西藏卫视
-http://audiovisual.vsd.gehua.net.cn/live/XZTV-HDX1_1200.m3u8?sign=test&auth_key=1797062634-0-0-69e36efb20de00499deb1d7f15699085
-#EXTINF:-1,卫视频道 · 陕西卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/ShanXiiHD/ipcdn,ShanXiiHD_1200K_live.m3u8?sign=test&auth_key=1797062635-0-0-394a8d5a0bc20b7c91781a49b85686e7
-#EXTINF:-1,卫视频道 · 甘肃卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn/GanSuHD/ipcdn,GanSuHD_1200K_live.m3u8?sign=test&auth_key=1797062635-0-0-ae88c4edac29355c96ce05c51a1123a8
-#EXTINF:-1,卫视频道 · 青海卫视
-http://audiovisual.vsd.gehua.net.cn/live/QHTV-HDX1_1200.m3u8?sign=test&auth_key=1797062636-0-0-2db9588dabeb53c5342159abc318669e
-#EXTINF:-1,卫视频道 · 宁夏卫视
-http://audiovisual.vsd.gehua.net.cn/live/NXTV-HDX1_1200.m3u8?sign=test&auth_key=1797062637-0-0-164c668f6de7d99ee729029910380689
-#EXTINF:-1,卫视频道 · 新疆卫视
-http://audiovisual.vsd.gehua.net.cn/live/XJTV-HDX1_1200.m3u8?sign=test&auth_key=1797062637-0-0-3e546f5c6959a342cdf58e31272d6bfe
-#EXTINF:-1,卫视频道 · 兵团卫视
-http://audiovisual.vsd.gehua.net.cn/live/BTTV-HDX1_1200.m3u8?sign=test&auth_key=1797062638-0-0-e50a50604adc7f83792bfff2e716107f
-#EXTINF:-1,卫视频道 · 深圳卫视
-http://audiovisual.vsd.gehua.net.cn/live/ShenZhenHD_1200.m3u8?sign=test&auth_key=1797062638-0-0-52b20acb10a4d7a84338aa489735524a
-#EXTINF:-1,卫视频道 · 厦门卫视
-http://audiovisual.vsd.gehua.net.cn/live/XMTV-HDX1_1200.m3u8?sign=test&auth_key=1797062639-0-0-9e8d5ac7cf06b5139e40359a79bde823
-#EXTINF:-1,卫视频道 · 三沙卫视
-http://audiovisual.vsd.gehua.net.cn/live/ipcdn,SanShaHD_1200K_live.m3u8?sign=test&auth_key=1797062640-0-0-f788a2f50647c8b69abb2927b0460c5d
-#EXTINF:-1,卫视频道 · 金鹰卡通
-http://audiovisual.vsd.gehua.net.cn/live/JYKT-HDX1_1200.m3u8?sign=test&auth_key=1797062641-0-0-21fed43e6f0034275ec0f37e75889750
-#EXTINF:-1,地面频道 · 经济生活
-https://s1.pull.hebrts.cn/a7f3/m7p3.m3u8
+https://hcmmslivef.scgczm.com/live/4ksctv1.m3u8?auth_key=1797081080-0-0-10233948521c56e54d53957d46e0d22c
 #EXTINF:-1,地面频道 · 都市
 https://s1.pull.hebrts.cn/a7f3/f5q8.m3u8
 #EXTINF:-1,地面频道 · 文旅体育
@@ -123,8 +35,6 @@ https://s1.pull.hebrts.cn/a7f3/r6t2.m3u8
 https://s1.pull.hebrts.cn/a7f3/a9s7.m3u8
 #EXTINF:-1,地面频道 · 吕梁新闻综合
 https://live.llxw.cn:8088/rftlive/b8786a5cba024cd0938dbd3268b058f5/b8786a5cba024cd0938dbd3268b058f5.m3u8
-#EXTINF:-1,地面频道 · 晋中新闻综合
-https://live.jztvnews.cn/lsdream/40Xc057/1000/live.m3u8
 #EXTINF:-1,地面频道 · 内蒙古蒙古语卫视
 http://play1-qk.nmtv.cn/live/1769652018126032.m3u8
 #EXTINF:-1,地面频道 · 内蒙古广播电视台新闻综合频道
@@ -163,16 +73,6 @@ http://play1-qk.nmtv.cn/live/1735546423467029.m3u8
 http://play1-qk.nmtv.cn/live/1735546358166026.m3u8
 #EXTINF:-1,地面频道 · 阿拉善盟台新闻综合
 http://play1-qk.nmtv.cn/live/1735547046115053.m3u8
-#EXTINF:-1,地面频道 · 吉林都市频道
-https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/7e8474e6daea44ccaa5aa2300191439e/index.m3u8
-#EXTINF:-1,地面频道 · 吉林生活频道
-https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/0a76740c72b74fabae611845aa21e06a/index.m3u8
-#EXTINF:-1,地面频道 · 吉林影视频道
-https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/906341e6f19b4c4bacdc89941eb85d12/index.m3u8
-#EXTINF:-1,地面频道 · 吉林乡村频道
-https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/3ffc4824dce54b92be185555923ce382/index.m3u8
-#EXTINF:-1,地面频道 · 吉林综艺文化频道
-https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/b3925adaf01e41f287f482f0aea3d233/index.m3u8
 #EXTINF:-1,地面频道 · 长春综合频道
 http://stream2.jlntv.cn/jlcc/sd/live.m3u8?_upt=62fc42641745340902
 #EXTINF:-1,地面频道 · 吉林新闻综合频道
@@ -185,40 +85,22 @@ http://stream2.jlntv.cn/sptv/sd/live.m3u8?_upt=f27750421743154598
 http://stream2.jlntv.cn/liaoyuan1/sd/live.m3u8?_upt=4394dd011743349040
 #EXTINF:-1,地面频道 · 白城新闻综合频道
 http://stream2.jlntv.cn/baicheng1/sd/live.m3u8?_upt=38fb03bc1743340233
-#EXTINF:-1,地面频道 · 通化新闻综合频道
-http://lsfb.avap.jilintv.cn/zqvk7vpj/channel/43ea5771aa44421591f9dfd2b71f1b9b/index.m3u8
 #EXTINF:-1,地面频道 · 白山新闻综合频道
 http://stream2.jlntv.cn/baishan1/sd/live.m3u8?_upt=76b153931743154677
-#EXTINF:-1,地面频道 · 黑龙江文体频道
-https://idclive.hljtv.com:4430/live/hljwy_hd.m3u8
-#EXTINF:-1,地面频道 · 黑龙江影视频道
-https://idclive.hljtv.com:4430/live/hljys_hd.m3u8
-#EXTINF:-1,地面频道 · 黑龙江新闻法治频道
-https://idclive.hljtv.com:4430/live/hljxw_hd.m3u8
-#EXTINF:-1,地面频道 · 黑龙江都市频道
-https://idclive.hljtv.com:4430/live/dushi_hd.m3u8
-#EXTINF:-1,地面频道 · 黑龙江农业・科教频道
-https://idclive.hljtv.com:4430/live/hljgg_hd.m3u8
-#EXTINF:-1,地面频道 · 七台河新闻综合频道
-https://rmplive.hljtv.com/live/qitaihe.m3u8
-#EXTINF:-1,地面频道 · 鹤岗新闻综合频道
-https://rmplive.hljtv.com/live/hegang.m3u8
-#EXTINF:-1,地面频道 · 黑河新闻综合频道
-https://rmplive.hljtv.com/live/heihe.m3u8
 #EXTINF:-1,地面频道 · 江苏城市频道
-https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=67e3aaa721920f22a92ec57d6e350f86&txTime=6B1D06FA
+https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=dd1abdf6cadb9f132c80f391f92a3dce&txTime=6B1D4868
 #EXTINF:-1,地面频道 · 江苏综艺频道
-https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=022a100015be7e9afafd9a3b6ed7acfc&txTime=6B1D06FA
+https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=b2e2d3abce747120228703dbb90f599c&txTime=6B1D4868
 #EXTINF:-1,地面频道 · 江苏影视频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=3603e263224e2cda4fbd6141e4bd053d&txTime=6B1D06FA
+https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=171c11e2f2ddc08eaafe38ed4895bebb&txTime=6B1D4868
 #EXTINF:-1,地面频道 · 江苏新闻频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=426cb8f534d2df774b715a64490dd225&txTime=6B1D06FB
+https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=97bf40c56cf3bfcd22cd7a61d4793eda&txTime=6B1D486F
 #EXTINF:-1,地面频道 · 江苏体育休闲频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=3eba3356122ca741b7db300730b157ca&txTime=6B1D06FB
+https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=16f7f2b3c93df09d9147155bf02a42b5&txTime=6B1D486F
 #EXTINF:-1,地面频道 · 江苏优漫卡通频道
-https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=9264800ef197633432a1caf2a27206d6&txTime=6B1D06FB
+https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=f0b0f5080f78a1b10a30e772cc2b83d9&txTime=6B1D486F
 #EXTINF:-1,地面频道 · 常州新闻综合频道
-https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=83ddc26bc9d5c8211610936317b46284&txTime=6B1D06FB
+https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=4f6383b4d5919a7a8f02a23b2f8f21cd&txTime=6B1D486F
 #EXTINF:-1,地面频道 · 温州新闻综合
 http://play-qk.wzrb.com.cn/live/1728463192330572.m3u8?auth_key=2109032891-727f77061cb64723a1ace13b32355fe2-0-7ecddffead7bbd1662bf36bced4845cf
 #EXTINF:-1,地面频道 · 衢州新闻综合
@@ -231,10 +113,10 @@ https://p8.vzan.com/22461/665183782701132405/live.m3u8?zbid=22461&tpid=149921269
 https://44721.hlsplay.aodianyun.com/tv_radio_44721/tv_channel_3031.m3u8?auth_key=3310696673-0-0-0a89119fd258cfc80ef8db3cbfc3e790&extra_key=OjVlA1M6NXaBp27VgwrWdnxkTx34iJChrdCA4wi2Rjq-VPDl85HsFAzyfCWsVw2SAwwrnpWzYlr8ckaC18qwAy7gCtg_rEnLiP0ti5JA9q32a6po3sDHlmrd9pUrSjQ2VoAGLXZmD_EA8_YXrUoHnnDfxDjRjzUclg6yWSDe8JE
 #EXTINF:-1,地面频道 · 荆门新闻综合
 https://stream.jmtv.com.cn/xwzh/sd/live.m3u8?_upt=341f4b8e1791883036
-#EXTINF:-1,地面频道 · 随州综合
-https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_304.m3u8?auth_key=1823568925-0-0-029e91e2989e58e0887f81afe4485b1a&extra_key=Kte7zJT-asFsiEaJRPj90F13NOjoog1bU1eoSk1doXMfDUXg4tTzwE8KlfXNEx_zPaRNs4sgJ3FgjdflPwCmt5MyVCQRYTdqGtndqcnvN4ZjoCuzp2ndEuL5yI0xAfhen_Y1HVaEYCuCFDbo02J-5J2OWTzAKcanI2fiBxa3UWU
 #EXTINF:-1,地面频道 · 随州农村
 https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_305.m3u8?auth_key=1823568978-0-0-7c0ec8815d2245aa2e13412fc6160e28&extra_key=fAvoillCleDVd7SvVo9lUcPACyOi-_Nn_JzNKPkrnKWHgh5SvX_PM7J0T63piuntXLcDoAhh9BiE6HGuYBx8pr6QLyHeC_KfI-eOT8aR6nZeA0_BLY7fUXUSNVSSwuvWy8Bw1SzUGEZ-9t_CHCj7HeLX--0LhqX76kvVJzMISKo
+#EXTINF:-1,地面频道 · 襄阳经济生活
+https://34911-live.hlsplay.aodianyun.com/tv_radio_34911/tv_channel_2675.m3u8?auth_key=1886573920-0-0-0c874626dbcfee156191d58656a2a594&extra_key=V0tf7CZxSXJnBfZiWdYR5wB7Th40anxBp9AAfWzI0Uw4a52A9VbbaWRUR0gZyO1M7jJIFlKk56UjPdNmxrd2BRZmEBr9wylt_FxPfoMbs3t6YZyY2vToTuhS9tbzf-ELFyYHPTJxRQ7vcpy427YK17z3hxJHnQuT0aNlNtJqInE
 #EXTINF:-1,地面频道 · 孝感新闻综合
 https://31176-live.hlsplay.aodianyun.com/lms_31176/tv_channel_64.m3u8?auth_key=3368833476-0-0-a2352eafd864983abbfcc43b5f718703&extra_key=xZGBuyU_BXzBldgqatf-hgUnD3UNs2YrgwOuUZs1PL7EueCQ6XUAz3bPuJYzxAwwnLwpw714Zcism8ET38mn91OwKUTwy9h9OrGYzZbXpOOsx5UuPi5mZvmUjMIJ4utbUe-rgInp51W8-FVedcC_MwrrMbmMq-f-ADw4R8kS5DE
 #EXTINF:-1,地面频道 · 孝感生活
@@ -251,33 +133,17 @@ https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_348.m3u8?
 https://35848-live.hlsplay.aodianyun.com/tv_radio_35848/tv_channel_3830.m3u8?auth_key=1827562193-0-0-5f84487c9b0ee9dadc58dd27c9c110ce&extra_key=6Bvehay02VjVUAe5OxqRUCrgjQILhBx-5L0hloNUNvNvD82Rxm9YD86UdE3RCAnu5dqYoXSz4K-qO-SmV7lG4tH2cw0yOncEzGI2n3ow6ZsOFw-krgf5Dbtn2JNQiuihZaZsDu4jdq2XiOGud1NpM9OUGHLFtjbNkOjwAZ0Bpng
 #EXTINF:-1,地面频道 · 长沙移动电视
 https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_356.m3u8?auth_key=1827562216-0-0-9f677e25bb81772bb2a03a6131bb75c2&extra_key=G_VcVY1pWkoRTaHq0duvQ0rQKmSAK1qIUqq8nZtTEaJxhVdix-FmzP_cDVb2dnPxkwScECaFuD3AZ-1SS6mcA78u0laXoaSfWuz20wVeSjmyA_pHJrV_8xoKwjEf4nL5sxNl3GSbVi8bo6jbk_Kv2MzpWyoSCdJvtu1W9RQxLws
-#EXTINF:-1,地面频道 · 郴州新闻
-https://pull2.ngcz.tv/SXRM/CZ20261211.m3u8?auth_key=1796953744-0-0-88d487466e26d2d4fefe0c4d34bd143c
 #EXTINF:-1,地面频道 · 常德新闻综合
 https://live.changdejia.com/cdtv-pdzb/xwzh-zgst.m3u8?auth_key=1791936989-0-0-e52380b72a3ee3c60a41a8904121a166
 #EXTINF:-1,地面频道 · 广州综合
 https://tencentplaybusiness.gztv.com/live/zonghes.m3u8
 #EXTINF:-1,地面频道 · 珠海新闻综合
 https://publive.zhrct.com/zhtv1/zhtv1.m3u8?auth_key=1846377627-0-0-0299971d8df328389d66143f799797aa
-#EXTINF:-1,地面频道 · 韶关新闻综合
-https://live.sgmsw.cn/hls/lhx1FUeZg/playlist.m3u8
-#EXTINF:-1,地面频道 · 梅州综合
-https://livepull.hellohakka.cn/live/ch_zonghe.m3u8
-#EXTINF:-1,地面频道 · 汕尾新闻综合
-https://iswtv.swrtv.com/live/xwzhpd.m3u8
 #EXTINF:-1,地面频道 · 东莞新闻综合
 https://stream.sun0769.com/dgrtv1/mp4tv1_1500/index.m3u8
-#EXTINF:-1,地面频道 · 中山综合
-https://v.zsbtv.com.cn/lsdream/qTl38me/1000/live.m3u8
 #EXTINF:-1,地面频道 · 江门综合
 http://tidelive.jmtv.cn/lsdream/BRXH74E/800/z7ddRgH.m3u8
 #EXTINF:-1,地面频道 · 重庆新闻
 https://lwhtest.cbgcloud.cn/live/cbg_cqnews.m3u8
-#EXTINF:-1,地面频道 · 藏语卫视
-https://live.vtibet.cn/live/ZYWS20261016.stream.m3u8
 #EXTINF:-1,地面频道 · 拉萨汉语综合
 https://live.lasatv.cn/HYZH/20260114.m3u8?auth_key=1823328676-0-0-f010726bb255eac8c0aa85d86992d9dd
-#EXTINF:-1,教育台 · CETV-1
-http://audiovisual.vsd.gehua.net.cn/live/CETV1HD_1200.m3u8?sign=test&auth_key=1797062802-0-0-9f1ba30e504ac1fa4b8ea22630999a96
-#EXTINF:-1,教育台 · 山东教育卫视
-http://audiovisual.vsd.gehua.net.cn/live/SDETV-HDX1_1200.m3u8?sign=test&auth_key=1797062803-0-0-cdd304a326c424084a2019d70f704db4
