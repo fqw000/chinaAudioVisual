@@ -17,7 +17,8 @@ china-audiovisual-protocol/
 │   ├── 02-认证体系-从分析到实现.md  sign + token + CDN 防盗链的分析与代码落地
 │   ├── 03-curl验证示例.md          各接口与播放地址的可复制 curl + 失败对照实验
 │   ├── 04-维护指南.md              接口维护 + 认证体系维护 + 播放链路维护
-│   └── 05-直播403诊断与App抓包协作.md  gehua UA 白名单(已实证解决) + aptv配置 + APK UA来源 + frida/抓包
+│   ├── 05-直播403诊断与App抓包协作.md  gehua UA 子串黑名单(已实证) + 完整UA清单 + aptv配置 + APK UA来源
+│   └── 06-认证时效与免刷新机制.md  token/sign/auth_key 时效层级 + 为何App不卡而列表会过期
 ├── .github/workflows/
 │   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
 ├── src/                           核心实现（可运行代码）
@@ -72,6 +73,17 @@ china-audiovisual-protocol/
 
 巡检结束后，把地址写成标准 m3u8 播放列表，VLC / mpv / PotPlayer / IPTVChecker 直接打开即可本地播放测试：
 
+<!-- STATUS:START — 由 .github/workflows/update-playlists.yml 每次导出后自动更新，请勿手动改本区块 -->
+### 📊 当前产物状态（自动生成）
+
+| 文件 | 条目数 | 更新时间 | 预计失效 | 可用状态 |
+| --- | --- | --- | --- | --- |
+| `out/live.m3u8` | 132 条直播 | 2026-12-12 15:40:46 | 2026-12-12 16:03:24 | ⏳ 见文件头时效，过期重导 |
+| `out/vod.m3u8` | 9832 条（含分组） | 2026-12-12 15:40:46 | 2026-12-12 21:40:46 | ⏳ 见文件头时效，过期重导 |
+
+> 直播为动态地址（auth_key 数十分钟级），影视 sign 约 6 小时；上表由 workflow 每 2 小时伴随导出刷新。测试前先看对应文件头的「预计失效时间」，403 即重跑 `--export`（或等自动更新）。
+<!-- STATUS:END -->
+
 | 文件 | 内容 | URL 形态 / 分组 |
 | --- | --- | --- |
 | `out/live.m3u8` | 实测可播直播频道 | **完整 m3u8 直链**（跟随 302 后的 CDN m3u8，认证内嵌 URL），可持续播放 |
@@ -86,7 +98,7 @@ china-audiovisual-protocol/
 - **文件头写明时效 + UA 验证**：`生成时间` + `预计失效时间`；`live.m3u8` 头部另写明 UA 限制、已验证可播 UA、被拒 UA 与 aptv/IPTVChecker 配置方法（测试时先看文件头）。直播 `auth_key` 可精确解析；影视 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。
 - **自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交，避免 auth_key/sign 过期。也可在 Actions 页面手动触发。
 
-> ⚠️ **直播 UA 白名单（已实证解决）**：gehua CDN 用 Tengine UA ACL，只放行 `aliplayer(...)`/VLC/curl/mpv 等白名单 UA，拒绝浏览器内核与 `reqwest`/`ffprobe` UA。**用户已在 aptv 配置白名单 UA 后成功播放**（本轮 43 条 403 即此因）。配置值：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`（App 抓包原值，实测 200）。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的该 UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
+> ⚠️ **直播 UA 限制（已实证解决）**：gehua CDN 用 Tengine UA **子串黑名单**（大小写不敏感）——UA 含 `mozilla`/`chrome`/`lavf`/`go-http-client`/`tivimate` 任一子串即 403，其余放行。实测 28 个 UA：**21 可用**（aliplayer 任意变体、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe 不含 Lavf、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、空 UA…），7 被拒（浏览器、`Lavf/`、Go-http-client、TiviMate、ExoPlayer）。**用户已在 aptv 配置 UA 后成功播放**。推荐配置值（App 抓包原值，200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`，或直接填 `VLC/3.0.20`。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的 aliplayer UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
 
 **全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每 2 小时刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后几十分钟到期，vod 按 +6h 保守估计。**当前快照见 out/ 下文件头。**
 

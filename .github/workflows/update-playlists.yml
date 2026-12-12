@@ -57,17 +57,23 @@ jobs:
             echo "valid=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: 同步 README 产物状态表
+        # 从新导出的 out/ 文件头解析条数/生成时间/预计失效时间，重写 README 的 STATUS 区块。
+        # 只改 <!-- STATUS:START --> ... <!-- STATUS:END --> 之间，不动其他内容。
+        if: steps.verify.outputs.valid == 'true'
+        run: python3 src/update_readme_status.py
+
       - name: 提交并推送更新
         if: steps.verify.outputs.valid == 'true'
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- out/; then
-            echo "out/ 无变化，跳过提交"
+          if git diff --quiet -- out/ README.md; then
+            echo "out/ 与 README 均无变化，跳过提交"
             exit 0
           fi
-          git add out/
+          git add out/ README.md
           TS="$(date -u '+%Y-%m-%d %H:%M UTC')"
-          git commit -m "chore: 定时刷新播放列表 ($TS)" || exit 0
+          git commit -m "chore: 定时刷新播放列表与状态表 ($TS)" || exit 0
           git push
           echo "已推送更新：$TS"

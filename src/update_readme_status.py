@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""从 out/ 播放列表文件头解析状态，更新 README.md 的 STATUS 区块。
+
+由 .github/workflows/update-playlists.yml 在每次 --export 后调用；也可本地手动运行：
+    python3 src/update_readme_status.py
+
+只替换 README 中 <!-- STATUS:START ... --> 与 <!-- STATUS:END --> 之间的内容，
+不改动 README 其他部分。区块标记务必保留。
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "out")
+README = os.path.join(ROOT, "README.md")
+
+START = "<!-- STATUS:START"
+END = "<!-- STATUS:END -->"
+
+
+def parse_head(path):
+    """从 m3u8 文件头解析：条数 / 生成时间 / 预计失效时间。"""
+    info = {"count": None, "generated": "", "expiry": ""}
+    if not os.path.exists(path):
+        return info
+    with open(path, encoding="utf-8") as f:
+        head = []
+        for line in f:
+            if line.startswith("#EXTINF") or line.startswith("http"):
+                break
+            head.append(line.rstrip("\n"))
+    text = "\n".join(head)
+    m = re.search(r"·\s*(\d+)\s*条", text)
+    if m:
+        info["count"] = int(m.group(1))
+    m = re.search(r"生成时间:\s*([0-9\-: ]+)", text)
+    if m:
+        info["generated"] = m.group(1).strip()
+    m = re.search(r"预计失效时间:\s*([0-9\-: ]+)", text)
+    if m:
+        info["expiry"] = m.group(1).strip()
+    return info
+
+
+def build_block(live, vod):
+    def cell(info, label, unit="条"):
+        n = info["count"]
+        count = f"{n} {unit}" if n is not None else "—"
+        gen = info["generated"] or "—"
+        exp = info["expiry"] or "—"
+        return f"| `{label}` | {count} | {gen} | {exp} | ⏳ 见文件头时效，过期重导 |"
+
+    return "\n".join([
+        "<!-- STATUS:START — 由 .github/workflows/update-playlists.yml 每次导出后自动更新，请勿手动改本区块 -->",
+        "### 📊 当前产物状态（自动生成）",
+        "",
+        "| 文件 | 条目数 | 更新时间 | 预计失效 | 可用状态 |",
+        "| --- | --- | --- | --- | --- |",
+        cell(live, "out/live.m3u8", "条直播"),
+        cell(vod, "out/vod.m3u8", "条（含分组）"),
+        "",
+        "> 直播为动态地址（auth_key 数十分钟级），影视 sign 约 6 小时；上表由 workflow 每 2 小时伴随导出刷新。测试前先看对应文件头的「预计失效时间」，403 即重跑 `--export`（或等自动更新）。",
+        "<!-- STATUS:END -->",
+    ])
+
+
+def main():
+    if not os.path.exists(README):
+        print("README.md 不存在", file=sys.stderr)
+        return 1
+    with open(README, encoding="utf-8") as f:
+        content = f.read()
+    i = content.find(START)
+    j = content.find(END)
+    if i < 0 or j < 0 or j < i:
+        print("README 中未找到 STATUS 区块标记，跳过更新", file=sys.stderr)
+        return 2
+    j += len(END)
+    live = parse_head(os.path.join(OUT, "live.m3u8"))
+    vod = parse_head(os.path.join(OUT, "vod.m3u8"))
+    new_block = build_block(live, vod)
+    new_content = content[:i] + new_block + content[j:]
+    if new_content == content:
+        print("状态无变化，README 未修改")
+        return 0
+    with open(README, "w", encoding="utf-8") as f:
+        f.write(new_content)
+    print(f"README 状态已更新：live={live['count']} vod={vod['count']} 生成={live['generated']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

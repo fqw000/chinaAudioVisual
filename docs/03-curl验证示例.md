@@ -270,7 +270,7 @@ node src/cnav-probe.js --export out
 
 **限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md) 与 [05 · 直播 403 诊断](05-直播403诊断与App抓包协作.md)）：
 1. **时效**：auth_key / sign 过期返回 403，重跑 `--export`（或等 workflow）。
-2. **UA 白名单（已实证解决）**：gehua CDN 拒浏览器内核与 `reqwest`/`ffprobe` UA（IPTVChecker 默认 UA 中招，本轮 43 条）；白名单值 `aliplayer(...)`/VLC/curl/mpv 可播。**用户已在 aptv 配置白名单 UA 后成功播放**。配置值（App 抓包原值，实测 200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`。限制在 CDN 服务端、不在 APK——APK 里是阿里云播放器 SDK 拼出的该 UA。
+2. **UA 子串黑名单（已实证解决）**：gehua CDN 对 UA 大小写不敏感子串匹配——含 `mozilla`/`chrome`/`lavf`/`go-http-client`/`tivimate` 即 403（IPTVChecker 默认 TiviMate、ffmpeg 默认 Lavf 都中招，本轮 43 条）；其余放行。**实测 28 个 UA：21 可用**（aliplayer 变体、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe 不带 Lavf、okhttp、java、空 UA…）、7 被拒。**用户已在 aptv 配置 UA 后成功播放**。推荐值（App 抓包原值，200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)` 或 `VLC/3.0.20`。限制在 CDN 服务端、不在 APK——APK 里是阿里云播放器 SDK 拼出的 aliplayer UA。完整清单见 docs/05。
 3. **镜像需请求头**：`storage/video` 镜像的 `sign` 在请求头，标 `#EXTVLCOPT:http-header=sign:`，个别播放器不支持——vod 直链才是主力。
 
 沙箱无 GUI 播放器，验证方式为 `curl + VLC UA` 拉首块：直播 `200 m3u8`、点播 `206 video/mp4`，魔数正确即视为可播。
