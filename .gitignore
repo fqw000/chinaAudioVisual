@@ -19,9 +19,8 @@ appdata.tar
 *.log
 out.json
 reqs.sh
-# --export 生成的播放列表含真实 auth_key，时效短，不提交；仅保留占位
-out/*
-!out/.gitkeep
+# --export 生成的播放列表（私有仓库，按需提交；含时效 auth_key，过期后重跑 --export 刷新）
+# 注：这些地址含真实 auth_key，时效数小时，仓库需保持私有
 cnav-probe-*.json
 cnav-probe-*.log
 cnav-probe-*-reqs.sh
