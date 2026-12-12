@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-/** 离线自检：不依赖网络，验证签名/现签/目录结构。node stremio/selftest.js */
+/** 离线自检：签名/现签/分层目录/四模块路由。node stremio/selftest.js */
 'use strict';
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const core = require('./lib/cnav-core.js');
+const { createHandler } = require('./lib/handler.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -12,46 +13,71 @@ const ok = (name, cond, detail = '') => {
   console.log(`${cond ? '✔' : '✘'} ${name}${detail ? '  ' + detail : ''}`);
 };
 
-// 1) signFile 结构：time 是字符串
+// 1) 签名明文结构
 const sf = core.signFile('geHuaLive', 1796981091234);
 const KEY = Buffer.from('01234567890123450123456789012345', 'ascii');
-function dec(b64) {
+const dec = (b64) => {
   const d = crypto.createDecipheriv('aes-256-ecb', KEY, null);
   d.setAutoPadding(true);
   return Buffer.concat([d.update(Buffer.from(b64, 'base64')), d.final()]).toString('utf8');
-}
-ok('signFile 明文 time 为字符串', dec(sf) === '{"time":"1796981091234","file":"geHuaLive"}', dec(sf));
+};
+ok('signFile 明文 time 为字符串', dec(sf) === '{"time":"1796981091234","file":"geHuaLive"}');
+ok('signVod 明文三字段', dec(core.signVod('x-hd.mp4', '', 1796981091234)) === '{"time":"1796981091234","ip":"","vodFile":"x-hd.mp4"}');
 
-// 2) signVod 明文含 time/ip/vodFile
-const sv = core.signVod('x-hd.mp4', '', 1796981091234);
-ok('signVod 明文三字段', dec(sv) === '{"time":"1796981091234","ip":"","vodFile":"x-hd.mp4"}', dec(sv));
-
-// 3) VOD 现签：两次不同 time → 不同 sign，且可解密
+// 2) VOD 现签
 const base = 'https://vod.chinaaudiovisual.cn/abc/def-hd.mp4';
-const u1 = core.vodStreamUrl(base, 1000);
-const u2 = core.vodStreamUrl(base, 2000);
+const u1 = core.vodStreamUrl(base, 1000), u2 = core.vodStreamUrl(base, 2000);
 ok('VOD 现签每次不同', u1 !== u2);
-ok('VOD 现签去除了旧 sign', (u1.match(/sign=/g) || []).length === 1);
-ok('VOD 现签明文含新 time', /"time":"2000"/.test(dec(new URL(u2).searchParams.get('sign'))));
+ok('VOD 现签去旧 sign', (u1.match(/sign=/g) || []).length === 1);
+ok('VOD 现签 time 递增', /"time":"2000"/.test(dec(new URL(u2).searchParams.get('sign'))));
+ok('双问号规范化', core.normalizeUrl('http://h/x?code=1?t=y') === 'http://h/x?code=1&t=y');
+ok('auth_key 到期解析', core.expiryOf('http://h/x?auth_key=1797063590-0-0-abc') === 1797063590000);
 
-// 4) 双 ? 规范化
-ok('双问号地址规范化',
-  core.normalizeUrl('http://h/live/x.m3u8?code=1?txSecret=y') === 'http://h/live/x.m3u8?code=1&txSecret=y');
+// 3) 分层目录 + 四模块路由
+(async () => {
+  const catPath = path.join(__dirname, 'catalog.json');
+  if (fs.existsSync(catPath)) {
+    const catalog = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    ok('catalog v2 分层结构', catalog.version === 2 && Array.isArray(catalog.items));
+    ok('9 个栏目 catalog', (catalog.catalogs || []).length === 9, `${(catalog.catalogs || []).length} 个`);
+    ok('直播板块 series', catalog.items.some((x) => x.catalog === 'cnav.live' && x.videos.length));
+    ok('影视剧名 series 多集', catalog.items.some((x) => x.catalog === 'cnav.tvseries' && x.videos.length > 5));
+    ok('直播有 code', catalog.items.filter((x) => x.catalog === 'cnav.live').some((x) => x.videos.some((v) => v.code)));
 
-// 5) 到期解析
-ok('auth_key 到期解析', core.expiryOf('http://h/x.m3u8?auth_key=1797063590-0-0-abc') === 1797063590000);
+    const H = createHandler({
+      catalog,
+      signVod: (b, ts) => core.vodStreamUrl(b, ts),
+      signFile: (f, ts) => core.signFile(f, ts),
+      liveStreamUrl: async () => ({ status: 0, error: 'selftest-no-net' }),
+      expiryOf: core.expiryOf,
+    });
+    const mf = H.manifest();
+    ok('manifest 声明三资源', ['catalog', 'meta', 'stream'].every((r) => mf.resources.includes(r)), mf.resources.join(','));
+    ok('manifest catalog 带 search extra', mf.catalogs.every((c) => c.extra.some((e) => e.name === 'search')));
+    const cat = H.catalogHandler('cnav.tvseries', '');
+    ok('catalog 返回 metas', Array.isArray(cat.metas) && cat.metas.length > 0, `${cat.metas.length} 条`);
+    const srch = H.catalogHandler('cnav.tvseries', 'search=' + encodeURIComponent('西游记'));
+    ok('search 命中剧名', srch.metas.some((x) => x.name.includes('西游记')));
+    const ser = catalog.items.find((x) => x.catalog === 'cnav.tvseries' && x.videos.length > 5);
+    const md = H.metaDetail(ser).meta;
+    ok('meta 含 videos 分集', Array.isArray(md.videos) && md.videos.length === ser.videos.length, `${md.videos.length} 集`);
+    ok('meta poster 为 data URI', String(md.poster).startsWith('data:image/svg+xml'));
+    const vid = md.videos[0];
+    const st = await H.streamHandler('series', vid.id);
+    ok('stream 返回 url/title/name', !!(st.streams[0] && st.streams[0].url && st.streams[0].title && st.streams[0].name));
+    ok('stream url 带新 sign', /[?&]sign=/.test(st.streams[0].url));
 
-// 6) catalog 结构（若存在）
-const catPath = path.join(__dirname, 'catalog.json');
-if (fs.existsSync(catPath)) {
-  const c = JSON.parse(fs.readFileSync(catPath, 'utf8'));
-  ok('catalog 含 live/vod', Array.isArray(c.live) && Array.isArray(c.vod));
-  ok('catalog 计数一致', c.counts.live === c.live.length && c.counts.vod === c.vod.length,
-    `${c.counts.live}/${c.counts.vod}`);
-  ok('VOD baseUrl 不带 sign', c.vod.every((x) => !x.baseUrl.includes('?sign=')));
-  ok('直播有 code（可现取）', c.live.some((x) => x.code), `${c.counts.liveWithCode} 条`);
-} else {
-  console.log('· catalog.json 不存在，跳过目录自检（先跑 build-catalog.js）');
-}
-console.log(`\n自检 ${pass}/${pass + fail} 通过`);
-process.exit(fail ? 1 : 0);
+    const liveSer = catalog.items.find((x) => x.catalog === 'cnav.live');
+    const liveSt = await H.streamHandler('series', liveSer.videos[0].id);
+    ok('直播 stream 有回退', liveSt.streams.length >= 1 && !!liveSt.streams[0].url);
+
+    const r1 = await H.route('/catalog/series/cnav.cartoon.json');
+    const r2 = await H.route('/meta/series/' + ser.id + '.json');
+    const r3 = await H.route('/stream/series/' + ser.id + '/1/1.json');
+    ok('route catalog/meta/stream 均 200', r1.status === 200 && r2.status === 200 && r3.status === 200);
+  } else {
+    console.log('· catalog.json 不存在，跳过目录自检');
+  }
+  console.log(`\n自检 ${pass}/${pass + fail} 通过`);
+  process.exit(fail ? 1 : 0);
+})();

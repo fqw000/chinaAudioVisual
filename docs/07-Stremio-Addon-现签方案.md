@@ -100,14 +100,17 @@ vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段
 
 ## 5. 验证清单（部署后）
 
-1. `GET /manifest.json` 返回 3 catalog（tv/movie/series）。
+> addon 已升级为**四模块 + 9 栏目分层目录**，完整逐项命令见 **[docs/08 §9](08-Stremio-Addon-完整使用说明.md)**。要点：
+
+1. `GET /manifest.json` 返回 9 catalog、`resources=['catalog','meta','stream']`（search 为 catalog extra）。
 2. `GET /health` 回显出口 IP，确认是云出口还是本地出口。
-3. `GET /stream/movie/<id>.json` 两次 URL 不同（现签生效）；拿 URL `Range: 0-1023` 应 `206`。
-4. `GET /stream/tv/<有code的id>.json` 返回的 `auth_key` 到期时刻应为「刚刚之后」。
+3. `GET /stream/series/<id>/1/1.json` 两次 URL 不同（现签生效）；拿 URL `Range: 0-1023` 应 `206 video/mp4`。
+4. `GET /stream/series/<直播videoId>.json` 返回的 `auth_key` 到期时刻应为「刚刚之后」。
 5. 播放器侧配置可用 UA（见 [05](05-直播403诊断与App抓包协作.md)），否则 gehua 直播 403。
 
 ## 6. 边界与合规
 
 - addon 不缓存、不持久化用户数据；token 仅在离线构建时使用，不写进云函数环境变量也能运行（只是直播无 code）。
 - 本项目仅用于协议兼容性与安全评估，不用于绕过鉴权、批量爬取或未经授权访问。
-- 认证时效的底层分析见 [06](06-认证时效与免刷新机制.md)；实现与部署见 [`stremio/README.md`](../stremio/README.md)。
+- 认证时效的底层分析见 [06](06-认证时效与免刷新机制.md)；实现速览见 [`stremio/README.md`](../stremio/README.md)。
+- **四模块（catalog/search/meta/stream）的目录分层设计、字段完整性、安装部署与验证清单见 [08 · Stremio Addon 完整使用说明](08-Stremio-Addon-完整使用说明.md)**——本文（07）聚焦现签方案与出口 IP 实测，08 是使用权威文档。
