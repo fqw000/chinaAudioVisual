@@ -126,12 +126,17 @@ async function liveStreamUrl(code, opt = {}) {
   return last || { status: 0, from: 'geHuaLive', error: 'unknown' };
 }
 
+/** gehua auth_key 首字段是【签发时刻】，实测有效期 ≈ +2h（不是到期时刻） */
+const GEHUA_AUTH_TTL_SEC = 2 * 3600;
+
 /** 解析播放地址到期时刻（用于 /stream 返回里附带 TTL 提示） */
 function expiryOf(url) {
   let q;
   try { q = new URL(String(url)).searchParams; } catch (_) { return 0; }
   const ak = q.get('auth_key');
-  if (ak) { const ts = Number(String(ak).split('-')[0]); if (ts > 1e9) return ts * 1000; }
+  // gehua: 签发时刻 + 2h = 真实到期
+  if (ak) { const ts = Number(String(ak).split('-')[0]); if (ts > 1e9) return (ts + GEHUA_AUTH_TTL_SEC) * 1000; }
+  // 腾讯云 txTime 是十六进制到期时刻（标准语义，勿套 +2h）
   const tx = q.get('txTime');
   if (tx) { const ts = parseInt(tx, 16); if (ts > 1e9) return ts * 1000; }
   return 0;
@@ -141,7 +146,7 @@ function expiryOf(url) {
 const VOD_TTL_MS = 6 * 3600 * 1000;
 
 module.exports = {
-  API, APP_VER, SAFE_UA, VOD_TTL_MS,
+  API, APP_VER, SAFE_UA, VOD_TTL_MS, GEHUA_AUTH_TTL_SEC,
   aesSign, signApi, signFile, signVod, canon, baseName, normalizeUrl,
   vodStreamUrl, apiCall, liveStreamUrl, expiryOf,
 };

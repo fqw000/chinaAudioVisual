@@ -28,7 +28,9 @@ const signVod = (file, ts = Date.now()) =>
 const baseName = (u) => String(u || '').split('?')[0].split('/').pop() || 'x';
 const vodSign = (base, ts = Date.now()) => base.split('?')[0] + '?sign=' + encodeURIComponent(signVod(baseName(base), ts));
 const expiryOf = (url) => {
-  try { const ak = new URL(url).searchParams.get('auth_key'); if (ak) { const t = Number(ak.split('-')[0]); if (t > 1e9) return t * 1000; } } catch (_) {}
+  // gehua auth_key 首字段是【签发时刻】，实测有效期 ≈ +2h（不是到期时刻）
+  try { const ak = new URL(url).searchParams.get('auth_key'); if (ak) { const t = Number(ak.split('-')[0]); if (t > 1e9) return (t + 7200) * 1000; } } catch (_) {}
+  try { const tx = new URL(url).searchParams.get('txTime'); if (tx) { const t = parseInt(tx, 16); if (t > 1e9) return t * 1000; } } catch (_) {}
   return 0;
 };
 async function liveStreamUrl(code) {

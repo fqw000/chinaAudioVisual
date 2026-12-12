@@ -31,7 +31,7 @@ ok('VOD 现签每次不同', u1 !== u2);
 ok('VOD 现签去旧 sign', (u1.match(/sign=/g) || []).length === 1);
 ok('VOD 现签 time 递增', /"time":"2000"/.test(dec(new URL(u2).searchParams.get('sign'))));
 ok('双问号规范化', core.normalizeUrl('http://h/x?code=1?t=y') === 'http://h/x?code=1&t=y');
-ok('auth_key 到期解析', core.expiryOf('http://h/x?auth_key=1797063590-0-0-abc') === 1797063590000);
+ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=1797063590-0-0-abc') === (1797063590 + 7200) * 1000);
 
 // 3) 分层目录 + 四模块路由
 (async () => {

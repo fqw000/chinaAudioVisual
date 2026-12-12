@@ -105,7 +105,7 @@ vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段
 1. `GET /manifest.json` 返回 9 catalog、`resources=['catalog','meta','stream']`（search 为 catalog extra）。
 2. `GET /health` 回显出口 IP，确认是云出口还是本地出口。
 3. `GET /stream/series/<id>/1/1.json` 两次 URL 不同（现签生效）；拿 URL `Range: 0-1023` 应 `206 video/mp4`。
-4. `GET /stream/series/<直播videoId>.json` 返回的 `auth_key` 到期时刻应为「刚刚之后」。
+4. `GET /stream/series/<直播videoId>.json` 返回的 `auth_key` 首字段是**签发时刻**（≈刚刚），真实到期 = 签发 + 2h（2026-12-12 实测修正，见 [06 §2.4](06-认证时效与免刷新机制.md)）。
 5. 播放器侧配置可用 UA（见 [05](05-直播403诊断与App抓包协作.md)），否则 gehua 直播 403。
 
 ## 6. 边界与合规

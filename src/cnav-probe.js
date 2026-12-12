@@ -499,10 +499,13 @@ const ttlNote = (sec) => {
 
 /**
  * 解析播放地址里的认证参数 —— 三类 CDN 三套机制，回显时必须说清是哪套
- *   auth_key=<ts>-<rand>-<uid>-<md5>   Aliyun/网宿系：ts 为秒级到期时间
- *   txSecret=<md5>&txTime=<hex秒>      腾讯云 CSS：txTime 十六进制到期时间
+ *   auth_key=<ts>-<rand>-<uid>-<md5>   gehua(Aliyun/网宿系)：ts 是【签发时刻】，实测有效期 ≈ +2h
+ *       ⚠ 实测：key=1797060308(签发15:25) 在17:27仍Alive、17:33→403；key=1797062604(签发16:03) 17:33仍200
+ *       故首字段不是「到期时刻」而是「签发时刻」，真实到期=ts+2h。旧版把它当到期时刻，文件头失效时间提前约2h。
+ *   txSecret=<md5>&txTime=<hex秒>      腾讯云 CSS：txTime 十六进制到期时间（标准语义，仍是到期时刻）
  *   sign=<AES>                          自家媒体防盗链（查询参数形态，如 sign=test）
  */
+const GEHUA_AUTH_TTL_SEC = 2 * 3600; // gehua auth_key 实测有效期：签发后约 2 小时
 function authOf(url) {
   let q;
   try { q = new URL(String(url)).searchParams; } catch (_) { return '无（非标准 URL）'; }
@@ -510,7 +513,8 @@ function authOf(url) {
   const ak = q.get('auth_key');
   if (ak) {
     const ts = Number(String(ak).split('-')[0]);
-    out.push(`auth_key ${ts ? '到期 ' + fmtClock(ts) + ttlNote(ts) : '（格式未知）'}`);
+    // gehua: ts 是签发时刻，真实到期 = ts + 2h
+    out.push(`auth_key ${ts ? '签发 ' + fmtClock(ts) + ' · 约到期 ' + fmtClock(ts + GEHUA_AUTH_TTL_SEC) + ttlNote(ts + GEHUA_AUTH_TTL_SEC) : '（格式未知）'}`);
   }
   const tx = q.get('txTime');
   if (tx) {
@@ -2326,7 +2330,8 @@ function expiryOf(url) {
   const ak = q.get('auth_key');
   if (ak) {
     const ts = Number(String(ak).split('-')[0]);
-    if (ts > 1e9) return ts * 1000;
+    // gehua auth_key 首字段是【签发时刻】，实测有效期 ≈ +2h；真实到期 = ts + TTL
+    if (ts > 1e9) return (ts + GEHUA_AUTH_TTL_SEC) * 1000;
   }
   const tx = q.get('txTime');
   if (tx) {
@@ -2478,6 +2483,8 @@ function exportPlaylists(ctx, dir) {
       `# 中国视听 · ${label} · ${n} 条`,
       `# 生成时间: ${genStr}`,
       `# 预计失效时间: ${expStr}  ← ${expNote}`,
+      '# 时效口径：gehua auth_key 首字段是【签发时刻】，实测有效期约 +2 小时（本文件失效时间已按此折算）；',
+      '#   旧版本曾把签发时刻误当到期时刻，标注比实际早约 2 小时——若按旧标注判过期会误判，以遇 403 为准。',
       '# 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可',
       ...uaNotes,
       '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
@@ -2557,8 +2564,12 @@ function exportPlaylists(ctx, dir) {
     '- App 抓包原值(可用)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)；',
     '- 用法：aptv/IPTVChecker → 设置 → User-Agent 填任一「可用 UA」即可播；vod 走阿里云 VOD 不受此限制；详见 docs/05。',
     '',
-    '失效时间说明：',
-    '- 直播 auth_key 是 CDN 写入 URL 的绝对到期时刻，取主流值最早者（剔除陈旧/超长异常值）；',
+    '失效时间说明（2026-12-12 实测修正）：',
+    '- 直播 gehua 的 auth_key 首字段是【签发时刻】不是到期时刻！实测有效期约 +2 小时：',
+    '  例：key 15:25 签发→17:27 仍可播、17:33 返回 403；key 16:03 签发→17:33 仍 200。',
+    '  故本文件「预计失效时间」= 签发时刻 + 2 小时、取主流最早者（剔除陈旧/超长异常值）；',
+    '  旧版把签发时刻直接标成失效时刻，早标注约 2 小时——按旧标注以为过期其实还能播，以遇 403 为准。',
+    '- 其他源 txSecret/txTime(腾讯云CSS) 的 txTime 是十六进制【到期时刻】，语义不同，勿套用 +2h。',
     '- 影视 vod 的 sign 是 AES 密文、URL 看不到 time，按「生成时刻 + 6 小时」保守估计，以遇 403 为准。',
     '',
     'VLC / mpv / PotPlayer 直接打开即可。若 403：先看头部「预计失效时间」，过期则重跑 --export。',
