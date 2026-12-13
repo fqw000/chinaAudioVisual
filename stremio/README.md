@@ -16,6 +16,8 @@
 
 关键点：**addon 自己从不拉流**，视频由 Stremio 从用户自己的 IP 拉——云端部署只需 API 域名可达。详见 [07](../docs/07-Stremio-Addon-现签方案.md)。
 
+> **直播排障**：若直播提示「现取失败」或播放器 403，先在你部署 addon 的机器上跑 `node stremio/diagnose-live.js`（一键诊断出口 IP / 现取 / UA 三层）。最新结论（含「点播正常但直播 403」的三层根因、auth_key 为何过期、UA 白名单只解决最后一跳）见 **[docs/10](../docs/10-直播现取403根因与UA真相.md)**。简短版：直播现取走 `api.chinaaudiovisual.cn/storage/geHuaLive`，其 WAF 会挡**云机房 IP（腾讯云/阿里云）与海外 IP**，需大陆家宽/移动原生 IP；VOD 是纯签名零网络，故任何出口都正常。
+
 ## 目录分层（v3：9 catalog，直播 movie 平铺 + 影视展开）
 
 ```

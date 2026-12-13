@@ -204,8 +204,9 @@ function createHandler(deps) {
 
     if (isLive) {
       const ch = video || (item.videos || [])[0];
+      let r = null;
       if (ch && ch.code) {
-        const r = await liveStreamUrl(ch.code);
+        r = await liveStreamUrl(ch.code);
         if (r && r.url && r.status >= 200 && r.status < 400) {
           const exp = expiryOf ? expiryOf(r.url) : 0;
           return { streams: [{
@@ -218,11 +219,15 @@ function createHandler(deps) {
         }
       }
       if (ch && ch.fallbackUrl) {
+        // 现取失败：把真实原因透出，避免误导为"链接过期"。fallback 是构建期快照，
+        // 其 auth_key 通常已过期，这里明确标注，并给出两条可操作方向。
+        const reason = (r && (r.reason || r.error)) || '现取接口不可用';
+        const hint = (r && r.hint) || '检查 addon 出口 IP 是否为大陆家宽/移动原生 IP（云机房 IP 也会被挡）';
         return { streams: [{
           url: ch.fallbackUrl,
-          title: '中国视听 · 直播（静态回退）',
-          name: `${ch.title || item.name} · 现取失败或缺 code，地址可能已过期`,
-          description: '建议在 build-catalog 时用 --fetch-codes 补齐 code 以启用现取',
+          title: '中国视听 · 直播（构建期快照，多半已失效）',
+          name: `${ch.title || item.name} · 现取失败：${reason}`,
+          description: `${hint}。此静态地址是构建时抓取的快照，auth_key 有效期约 2 小时，通常已过期；即使地址新鲜，播放器也需用 VLC/aliplayer 等白名单 UA 才能过 CDN。`,
           behaviorHints: { notWebReady: false },
         }] };
       }

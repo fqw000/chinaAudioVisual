@@ -115,7 +115,20 @@ async function liveStreamUrl(code, opt = {}) {
       const body = await res.text();
       const ok = (res.status === 200 || res.status === 206) && /#EXTM3U/.test(body);
       if (ok) return { url: finalUrl, status: res.status, from: 'geHuaLive', fresh: true };
-      last = { status: res.status, from: 'geHuaLive', error: `HTTP ${res.status} · ${body.slice(0, 120)}` };
+      // 结构化失败原因：区分 WAF/IP 拦截(403)、UA 黑名单、其它 HTTP、非 m3u8
+      let reason = `HTTP ${res.status}`;
+      let hint = '';
+      if (res.status === 403) {
+        if (/UA ACL|blacklist/i.test(body)) {
+          reason = 'CDN UA 黑名单(403)'; hint = '拉流端换 VLC/aliplayer UA';
+        } else {
+          reason = 'API/WAF 拒绝(403)';
+          hint = '出口 IP 被挡：需大陆家宽/移动原生 IP 或家宽出口代理；云机房 IP(腾讯云/阿里云)与海外 IP 常被 WAF 拦';
+        }
+      } else if (res.status === 302 && !/#EXTM3U/.test(body)) {
+        reason = '重定向后非 m3u8'; hint = 'sign 可能失效';
+      }
+      last = { status: res.status, from: 'geHuaLive', reason, hint, error: `HTTP ${res.status} · ${body.slice(0, 120)}` };
     } catch (e) {
       last = { status: 0, from: 'geHuaLive', error: e.name === 'AbortError' ? 'timeout' : (e.cause?.code || e.message) };
     } finally {
