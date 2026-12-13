@@ -25,7 +25,16 @@ let catalog = { version: 2, counts: {}, catalogs: [], items: [] };
 function loadCatalog() {
   try {
     catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    const en = catalog.enrichInfo ? ` · 富化 ${catalog.enrichInfo.itemsWithEnrich} 条(${catalog.enrichInfo.source})` : ' · 未富化(占位图)';
+    let en = ' · 未富化(占位图)';
+    if (catalog.enrichInfo) {
+      const ei = catalog.enrichInfo;
+      if (ei.coverCounts) {
+        const c = ei.coverCounts;
+        en = ` · 真实封面 ${c.live + c.videoId + c.name} 条(直播台标${c.live}/影视${c.videoId + c.name})`;
+      } else if (ei.itemsWithEnrich != null) {
+        en = ` · 富化 ${ei.itemsWithEnrich} 条(${ei.source || ''})`;
+      }
+    }
     console.log(`[catalog] v${catalog.version} 载入 ${catalog.counts.items} items / ${catalog.counts.videos} 视频 · ${catalog.counts.catalogs} 栏目${en}`);
   } catch (e) {
     console.error(`[catalog] 载入失败 ${catalogPath}: ${e.message}；请先跑 build-catalog.js`);

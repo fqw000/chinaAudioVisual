@@ -93,7 +93,7 @@ node stremio/enrich-meta.js --concurrency 3 --delay 250
 #       --tmdb-host api.themoviedb.org 端点 / --catalog/--cache/--out 自定义路径
 ```
 
-跑完重启 addon 即自动使用富化目录（存在 `catalog.enriched.json` 则优先，否则回退 `catalog.json`）。自检 `node stremio/selftest.js`（33/33）。
+跑完重启 addon 即自动使用富化目录（存在 `catalog.enriched.json` 则优先，否则回退 `catalog.json`）。自检 `node stremio/selftest.js`（35/35）。
 
 ---
 
@@ -106,24 +106,62 @@ node stremio/enrich-meta.js --concurrency 3 --delay 250
 
 ---
 
-## 6. 落地文件
+## 6. 全量真实封面流水线（本轮最终实现）
 
-| 文件 | 作用 |
+此前 `native-covers.json` 只有 181 张，是因为探针 `cnav-probe.js` 写 JSON 时把 `respBody` 截断到 4000 字符（`txt.slice(0,4000)`）——封面大多在被截掉的部分。**但列表接口每次请求返回本身是完整的**，`mediaAsset` / `subject.mediaAssets[]` 里每部影片都带 `cover`。据此新增全量抓取流水线：
+
+```
+build-catalog.js  →  enrich-meta.js（TMDB 文字）  →  fetch-covers.js（底层全量封面）  →  apply-covers.js（注入）  →  catalog.enriched.json
+```
+
+| 步骤 | 脚本 | 作用 |
+|---|---|---|
+| ① 目录 | `build-catalog.js` | 从 out/*.m3u8 生成基础 catalog.json（含每集 videoId） |
+| ② 文字富化 | `enrich-meta.js` | TMDB 中文补简介/年份/评分/logo + 置信度过滤（公开 key 仅测试） |
+| ③ 全量封面 | `fetch-covers.js` | 复用探针采集过的 17 个栏目 id，用 cnav-core 签名重新请求列表接口（**不截断**），递归提取 `cover`，以 **videoId + 片名双索引**关联 catalog；直播台标从 `addrs[].note` 提取 |
+| ④ 注入 | `apply-covers.js` | 把真实封面写进每条 item.poster：直播=台标、影视=首个命中集的底层封面；TMDB 图仅末位兜底 |
+
+**实测结果（2026-12-13）**：
+
+| 指标 | 数值 |
 |---|---|
-| `tools/extract-covers.py` | 从探针原始响应提取 `片名→cover` 原生封面映射 |
-| `stremio/native-covers.json` | 底层原生封面映射（181 张，抽样探针覆盖；全量探针可补全） |
-| `stremio/enrich-meta.js` | 构建期富化：三层合并 + 置信度 + 429 退避 + 端点回退 + 断点续传 |
-| `stremio/meta-cache.json` / `catalog.enriched.json` | 缓存与富化目录（生成物） |
-| `stremio/lib/handler.js` | 新增 `enrichedFields()`：真实图/简介/年份/评分/类型/logo/外链 + 逐集 stills；缺失回退占位 |
-| `stremio/addon.js`、`api/index.js` | 入口优先加载 `catalog.enriched.json` |
+| 底层封面索引 | videoId **11290** 条 / 片名 **12059** 条 |
+| catalog 影视视频命中 | **9206 / 9813（93.8%）** |
+| 直播台标 | **200** 个（catalog 132 频道全覆盖） |
+| 最终注入真实图片的 item | **3182 / 3185**（直播 132 台标 + 影视 3050 封面），仅 3 个占位 |
+| 图片可访问性 | `curl -L` 跟随 302 后 `200 image/*`，入口自动重签，长期稳定 |
+
+注：`fetch-covers.js` 对 `columnId=27/29`（影视剧/动画）大响应偶发 HTTP 500，用 `--only 27,29 --size 50 --merge` 与 `--only 29 --size 20 --merge` 补跑即可；脚本已支持 `--only`/`--merge`/`--size`/`--delay`。
+
+**运行时图片优先级**（`handler.js` 的 `metaPreview`）：`item.poster`（底层真实图/台标）> `en.poster`（TMDB）> SVG 占位。文字 meta（简介/年份/评分/logo/外链）仍取 TMDB 富化字段——两者互补。
+
+**电视直播按单集 movie 处理**：`metaDetail` 对 `type=movie` **不输出 videos**（避免被 Stremio 显示成「1 集 series」）；`streamHandler` 仍按 `/stream/movie/{itemId}` 取 `videos[0]` 现取新鉴权地址，功能不受影响。此前直播 item 已是独立 movie（132 个平铺），本轮补齐了「不伪装成 episode」这一点。
 
 ---
 
-## 7. 已知限制与建议
+## 7. 落地文件
 
-1. **原生封面覆盖度**：`native-covers.json` 目前 181 张，来自抽样探针（`cnav-probe-full.json` 只跑了部分板块）。要覆盖全部 3000 片名，需用全量探针重跑并再执行 `extract-covers.py`。
-2. **原生封面是横图**（1280×720/1920×1080 为主），作 Stremio 竖版 poster 会被裁切；作 background 效果最佳。TMDB 命中时其海报是标准 2:3 竖图，更适合作 poster——但用户要求"图片用底层接口的"，故当前实现优先原生图。如需 TMDB 竖图优先，可调整 `resolveName` 的合并顺序。
-3. **TMDB key 是文字 meta 的硬前提**：无 key 时只有底层封面兜底（真实图，但无简介/评分）。
+| 文件 | 作用 |
+|---|---|
+| `tools/extract-covers.py` | 从探针原始响应提取片名→cover（早期抽样用法，已被 fetch-covers.js 取代，保留备查） |
+| `stremio/fetch-covers.js` | **全量底层封面抓取**：遍历 17 栏目重新请求列表接口，提取 cover + 直播台标，双索引关联 catalog；支持 `--only/--merge/--size` |
+| `stremio/apply-covers.js` | **封面注入**：把底层真实图写进 item.poster，产出最终 catalog.enriched.json |
+| `stremio/native-covers.json` | 底层全量封面索引（byVideoId/byName/liveLogo/map） |
+| `stremio/enrich-meta.js` | 构建期文字富化：TMDB 中文 + 置信度 + 429 退避 + 端点回退 + 断点续传；重跑时保留已注入 poster |
+| `stremio/meta-cache.json` / `catalog.enriched.json` | 缓存与最终富化目录（生成物） |
+| `stremio/lib/handler.js` | 图片优先级：底层真实图 > TMDB > 占位；movie 不输出 videos；`enrichedFields()` 补文字 meta/外链/stills |
+| `stremio/addon.js`、`api/index.js`、`cf-worker.js` | 三入口加载富化目录（CF Worker 静态 import enriched） |
+
+自检：**35/35** 通过（新增「直播 movie 无 videos」「底层真实海报优先 TMDB」两条）。
+
+---
+
+## 8. 已知限制与建议
+
+1. **底层封面多为横图**（1280×720/1920×1080/600×600 为主），作 Stremio 竖版 poster 会被裁切；作背景图效果最佳。用户要求「图片用底层接口的」，故当前底层图优先；若更想要 TMDB 标准 2:3 竖海报，可调 `handler.js` 的优先级。
+2. **仍有 ~6% 影视视频无底层封面**（9813-9206），多为无 `videoId` 的特殊条目或列表未返回封面的栏目；这些走 TMDB 图或占位。
+3. **TMDB key 是文字 meta 的硬前提**：无 key 时只有底层封面（真实图，无简介/评分）；不影响图片。
 4. **端点**：默认 `api.tmdb.org` 优先（实测可用），超时回退 `api.themoviedb.org`；de5.net 代理已失效勿用。
 5. **逐集缩略图**：TMDB 季集结构与本数据源分集未必对应，默认未抓；数据源本身无逐集图，是覆盖盲区。
-6. **合规**：仅用于客户端展示与协议研究，遵守 TMDB/IMDb API 条款与署名要求；公开 key 不用于生产。
+6. **token/接口**：`fetch-covers.js` 依赖 `~/.cnav_token.json`（7 天内有效），过期用 `--token` 传入新 token；重跑封面不影响已生成的静态目录。
+7. **合规**：仅用于客户端展示与协议研究，遵守 TMDB/IMDb API 条款与署名要求；公开 key 不用于生产。

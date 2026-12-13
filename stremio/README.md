@@ -3,7 +3,7 @@
 > 完整权威文档见 **[`docs/08-Stremio-Addon-完整使用说明.md`](../docs/08-Stremio-Addon-完整使用说明.md)**（设计评估 / 四模块 API / 字段表 / 部署 / 验证清单）。
 > 背景：[`docs/07`](../docs/07-Stremio-Addon-现签方案.md)（出口 IP 实测）｜[`docs/06`](../docs/06-认证时效与免刷新机制.md)｜[`docs/05`](../docs/05-直播403诊断与App抓包协作.md)（直播 UA）。
 
-状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **33/33** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
+状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **35/35** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
 
 ## 核心原理
 
@@ -42,16 +42,22 @@
 | meta | `/meta/series/{seriesId}.json` | `{meta:{...,videos:[...]}}` |
 | stream | `/stream/series/{seriesId}/{season}/{episode}.json` | `{streams:[{url,title,name,description,behaviorHints}]}` |
 
-meta 补全边界：原始接口精简字段为 `{name,kind,eps,dur,size,group}`（无简介/年份），但**原始响应里有真实封面 `cover` 字段**（此前遗漏，已纠正）。默认补 `description`（自动生成）、`poster`（SVG 占位）、`videos` 分集；不编造剧情与演职员。**可选增强**：`enrich-meta.js` 三层合并——① 底层原生封面（真实图，无需 key）作图片兜底；② TMDB 中文接口补简介/年份/评分/logo（需 key，内置公开测试 key 可验证）；③ IMDb 低置信降级。置信度过滤防错误匹配，产出 `catalog.enriched.json`，入口自动优先加载、缺失回退占位。详见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md) 与 [docs/08 §6](../docs/08-Stremio-Addon-完整使用说明.md)。
+meta 补全：默认补 `description`（自动生成）、`poster`（SVG 占位）、`videos` 分集，不编造剧情与演职员。**真实 meta 富化（已生成并随包交付）** 走四步流水线：① `build-catalog.js` 出基础目录；② `enrich-meta.js` 用 TMDB 中文接口补简介/年份/评分/logo（置信度过滤，内置公开 key 仅测试）；③ `fetch-covers.js` 重放列表接口从底层**全量**抓真实封面（videoId+片名双索引，含直播台标）；④ `apply-covers.js` 注入 `item.poster`。最终 **3182/3185 item 有真实图片**（直播台标 + 底层封面），TMDB 图仅末位兜底；运行时零外部请求。电视直播按**单集 movie** 处理，meta 不输出 videos。详见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md) 与 [docs/08 §6](../docs/08-Stremio-Addon-完整使用说明.md)。
 
 ## 快速开始
 
 ```bash
 cd china-audiovisual-protocol
-node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json   # 或你的探针路径；--token T --fetch-codes 可补直播 code
-node stremio/selftest.js                    # 33/33
+# 日常使用：直接启动（自动加载随包交付的 catalog.enriched.json，含真实封面）
 node stremio/addon.js 7000
 # Stremio → Addons → 自定义地址 → http://127.0.0.1:7000/manifest.json
+
+# 重新构建富化目录（可选，需 token + TMDB key）：
+node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json --token TOK --fetch-codes
+TMDB_API_KEY=你的key node stremio/enrich-meta.js
+node stremio/fetch-covers.js --probe /workspace/cnav-probe-full.json   # 大栏目若500: --only 27,29 --size 50 --merge
+node stremio/apply-covers.js
+node stremio/selftest.js                    # 35/35
 ```
 
 部署 Vercel：`cd stremio && vercel`；CF Workers：`cd stremio && npx wrangler deploy`。三入口共用 `lib/handler.js`，四模块行为一致。
@@ -68,11 +74,13 @@ stremio/
 ├── lib/aes-js.js         纯 JS AES-256-ECB（Workers；已校验逐字节一致）
 ├── build-catalog.js      从 out/*.m3u8 生成分层 catalog.json（v3）
 ├── catalog.json          9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
-├── enrich-meta.js        构建期 meta 富化（底层原生封面 + TMDB 文字 + IMDb 降级 + 置信度过滤）
-├── native-covers.json    底层接口真实封面映射（tools/extract-covers.py 产出，无需 key）
-├── meta-cache.json       富化片名级缓存（生成物，可删重跑）
-├── catalog.enriched.json 富化目录（生成物；存在则入口优先加载，否则回退 catalog.json）
-├── selftest.js           离线自检（33/33）
+├── enrich-meta.js        构建期文字富化（TMDB 中文简介/年份/评分/logo + 置信度过滤）
+├── fetch-covers.js       ★ 全量底层封面抓取（重放17栏目列表接口，videoId+片名双索引，含直播台标）
+├── apply-covers.js       ★ 封面注入（底层真实图→item.poster；TMDB 图末位兜底）
+├── native-covers.json    底层全量封面索引（11290 videoId / 12059 片名 / 200 台标）
+├── meta-cache.json       文字富化缓存（生成物，可删重跑）
+├── catalog.enriched.json 最终富化目录（3182/3185 真实图；存在则入口优先加载）
+├── selftest.js           离线自检（35/35）
 ├── vercel.json / wrangler.toml
 └── README.md             本文件
 ```

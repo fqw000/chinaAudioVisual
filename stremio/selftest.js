@@ -73,6 +73,14 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     const liveMovie = catalog.items.find((x) => x.catalog === 'cnav.live' && x.videos.some((v) => v.code));
     const liveSt = await H.streamHandler('movie', liveMovie.videos[0].id);
     ok('直播 movie stream 有回退', liveSt.streams.length >= 1 && !!liveSt.streams[0].url);
+    // 直播频道=单集 movie：meta 不输出 videos（不显示成 1 集 series），但 stream 仍可用
+    const lmMeta = H.metaDetail(liveMovie).meta;
+    ok('直播 movie meta 无 videos', Array.isArray(lmMeta.videos) && lmMeta.videos.length === 0);
+    // 底层真实海报(item.poster) 优先于 TMDB enrich 图
+    const postItem = JSON.parse(JSON.stringify(ser));
+    postItem.poster = 'https://api.chinaaudiovisual.cn/storage/900*600*abc.jpg';
+    postItem.enrich = { source: 'tmdb', confidence: 0.9, poster: 'https://image.tmdb.org/t/p/w500/t.jpg' };
+    ok('底层真实海报优先TMDB', H.metaDetail(postItem).meta.poster === postItem.poster);
 
     const r1 = await H.route('/catalog/series/cnav.cartoon.json');
     const r2 = await H.route('/meta/series/' + ser.id + '.json');

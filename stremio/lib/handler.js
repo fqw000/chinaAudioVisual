@@ -109,16 +109,19 @@ function createHandler(deps) {
     return out;
   }
 
-  /** meta preview（catalog 列表项）；直播 item.type='movie'，影视 item.type='series' */
+  /** meta preview（catalog 列表项）；直播 item.type='movie'，影视 item.type='series'
+   *  图片优先级：底层接口真实封面/台标(item.poster, 由 apply-covers.js 注入)
+   *    > TMDB/IMDb 富化图(en.poster) > SVG 占位。用户要求「图片用底层接口的」。 */
   function metaPreview(item) {
     const t = item.type === 'movie' ? 'movie' : 'series';
     const en = enrichedFields(item);
+    const nativePoster = item.poster || null;
     return {
       id: item.id,
       type: t,
       name: item.name,
-      poster: en.poster || posterFor(item.name, item.genre),
-      background: en.background || posterFor(item.name, item.genre),
+      poster: nativePoster || en.poster || posterFor(item.name, item.genre),
+      background: en.background || nativePoster || posterFor(item.name, item.genre),
       description: en.description || item.description || '',
       releaseInfo: en.releaseInfo || item.genre || '',
       ...(en.imdbRating ? { imdbRating: en.imdbRating } : {}),
@@ -131,6 +134,9 @@ function createHandler(deps) {
   /** 完整 meta（含 videos = episodes） */
   function metaDetail(item) {
     const en = enrichedFields(item);
+    // movie（电视直播频道）= 单集内容，不输出 videos，避免 Stremio 显示成「1 集 series」。
+    // stream 仍走 /stream/movie/{itemId}.json，streamHandler 按 itemId 取 videos[0]，不受影响。
+    if (item.type === 'movie') return { meta: { ...metaPreview(item), videos: [] } };
     // 逐集缩略图：仅当富化数据提供且 key 形如 s{season}e{episode} 时映射，缺失留 null
     const stills = (item.enrich && item.enrich.episodeStills) || {};
     const videos = (item.videos || []).map((v) => {

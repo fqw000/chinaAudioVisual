@@ -273,7 +273,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json
 # 若要用 API 现取直播 code（需缓存 token）：
 # node stremio/build-catalog.js --token "$TOKEN" --fetch-codes
 
-# 2) 自检（33/33）
+# 2) 自检（35/35）
 node stremio/selftest.js
 
 # 3) 启动

@@ -6,13 +6,14 @@
  *   · 注入纯 JS 的 signVod / signFile，其余逻辑完全一致。
  *
  * 部署：wrangler.toml 指定 main = "cf-worker.js"，wrangler 用 esbuild 把
- *   handler.js / aes-js.js / catalog.json 打包进单文件。
- * 启用 meta 富化：先跑 enrich-meta.js 生成 catalog.enriched.json，再把下方
- *   import 源改为 './catalog.enriched.json'（Workers 无 fs，需构建期静态指定）。
+ *   handler.js / aes-js.js / catalog.enriched.json 打包进单文件。
+ * 目录来源：默认 import './catalog.enriched.json'（含 TMDB 文字 + 底层真实封面/台标，
+ *   由 enrich-meta.js → fetch-covers.js → apply-covers.js 流水线生成）。
+ *   若未跑富化流水线，可把下方 import 源改回 './catalog.json'（SVG 占位图）。
  */
 import { aesEcbBase64 } from './lib/aes-js.js';
 import { createHandler as createHandlerRaw } from './lib/handler.js';
-import catalog from './catalog.json';
+import catalog from './catalog.enriched.json';
 
 // esbuild CJS interop：module.exports 可能挂在 default 上
 const createHandler = (typeof createHandlerRaw === 'function')

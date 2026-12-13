@@ -306,10 +306,17 @@ async function resolveName(name) {
 
   // 写 enriched catalog（挂 enrich 字段，不覆盖原文件）
   const out = JSON.parse(JSON.stringify(catalog));
+  // 保留已注入的底层真实封面（apply-covers.js 产出）：重跑 enrich-meta 不丢 poster
+  const postersById = new Map();
+  try {
+    const prev = JSON.parse(fs.readFileSync(OUTPUT, 'utf8'));
+    for (const it of (prev.items || [])) if (it.poster) postersById.set(it.id, it.poster);
+  } catch (_) {}
   let attached = 0;
   for (const it of out.items) {
     const e = cache.entries[String(it.name || '').trim()];
     if (e && e.chosen) { it.enrich = e.chosen; attached++; }
+    if (postersById.has(it.id)) it.poster = postersById.get(it.id);
   }
   out.enrichInfo = {
     generatedAt: new Date().toISOString(),
