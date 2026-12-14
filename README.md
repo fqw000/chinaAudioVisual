@@ -38,6 +38,13 @@ china-audiovisual-protocol/
 │   ├── lib/cnav-core.js / aes-js.js   签名核心（node:crypto 版 + 纯 JS AES 版）
 │   ├── build-catalog.js           从 out/+探针生成目录 v3（直播 movie 平铺 + 影视展开 series）
 │   ├── catalog.json               9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
+│   ├── catalog.enriched.json      ★最终富化目录（3182/3185 真实图 + 8624 视频多清晰度；入口优先加载）
+│   ├── native-covers.json         底层全量封面索引（11290 videoId / 12059 片名 / 200 台标）
+│   ├── live-logos.json            直播台标清单（200 个，132 频道全覆盖；频道名/URL/尺寸/hash）
+│   ├── collect-qualities.js / apply-qualities.js / qualities.json   点播 LD/SD/HD 多清晰度采集与注入
+│   ├── fetch-covers.js / apply-covers.js / enrich-meta.js   底层封面与 TMDB meta 富化流水线
+│   ├── logo-curl.js               生成台标接口现签 curl（node stremio/logo-curl.js --exec）
+│   ├── diagnose-live.js           直播链路一键诊断（出口IP/现取/UA 三层）
 │   ├── selftest.js                离线自检 47/47
 │   └── README.md / vercel.json / wrangler.toml   部署说明与配置
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）

@@ -80,6 +80,8 @@ stremio/
 ├── fetch-covers.js       ★ 全量底层封面抓取（重放17栏目列表接口，videoId+片名双索引，含直播台标）
 ├── apply-covers.js       ★ 封面注入（底层真实图→item.poster；TMDB 图末位兜底）
 ├── native-covers.json    底层全量封面索引（11290 videoId / 12059 片名 / 200 台标）
+├── live-logos.json       ★直播台标清单（200 个，132 频道全覆盖；频道名/URL/尺寸/hash/是否入 catalog）
+├── logo-curl.js          生成台标接口现签 curl：`node stremio/logo-curl.js --exec`（sign/token 短时效）
 ├── meta-cache.json       文字富化缓存（生成物，可删重跑）
 ├── catalog.enriched.json 最终富化目录（3182/3185 真实图；存在则入口优先加载）
 ├── selftest.js           离线自检（47/47）
