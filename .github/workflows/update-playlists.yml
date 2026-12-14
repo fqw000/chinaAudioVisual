@@ -6,7 +6,7 @@ name: 定时刷新播放列表 (out/)
 on:
   schedule:
     # 每 2 小时跑一次（UTC）。整数点错开高峰，避开整点的 WAF 限流。
-    - cron: '17 */2 * * *'
+    - cron: '18 */2 * * *'
   workflow_dispatch: # 允许在 Actions 页面手动触发（改完脚本后可立即验证）
 
 # 用仓库内置 GITHUB_TOKEN 提交，不要把个人 PAT 写进仓库或 workflow。
