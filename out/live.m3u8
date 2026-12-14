@@ -1,7 +1,7 @@
 #EXTM3U
 # 中国视听 · 电视台直播（完整 m3u8） · 70 条
-# 生成时间: 2026-12-14 00:09:58
-# 预计失效时间: 2026-12-14 00:50:29  ← 取本列表主流到期时刻的最早者（9/70 条有效；剔除 16 条陈旧/超长异常值）
+# 生成时间: 2026-12-14 14:33:35
+# 预计失效时间: 2026-12-14 15:10:00  ← 取本列表主流到期时刻的最早者（8/70 条有效；剔除 17 条陈旧/超长异常值）
 # 时效口径：gehua auth_key 首字段是【签发时刻】，实测有效期约 +2 小时（本文件失效时间已按此折算）；
 #   旧版本曾把签发时刻误当到期时刻，标注比实际早约 2 小时——若按旧标注判过期会误判，以遇 403 为准。
 # 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可
@@ -18,13 +18,11 @@
 # 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选
 #
 #EXTINF:-1,超高清频道 · 江苏卫视4K超高清
-https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=ab0a093a0df467768b91c524688224dc&txTime=6B1F3D55
+https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=d1568e7a35a63dea042cd63f3ea8e9b8&txTime=6B2006C8
 #EXTINF:-1,超高清频道 · 山东卫视4K超高清
-https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=7bf78ac96c82cd4e79a42e2807dbdbc6&t=1797205271
+https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=c97383ea6230f899bb8f9fc7b8621fe7&t=1797255715
 #EXTINF:-1,超高清频道 · 湖南卫视4K超高清
 http://hlsal-ldvt.qing.mgtv.com/nn_live/nn_x64/dWlwPTEyNy4wLjAuMSZ1aWQ9cWluZy1jbXMmbm5fdGltZXpvbmU9OCZjZG5leF9pZD1hbF9obHNfbGR2dCZ1dWlkPTliODY4NmU5ZTM2YzYwMmMmZT02OTE0NjA0JnY9MSZpZD1ITldTWkdTVCZzPTcwN2RiYTc2YzJjNmJmMTQ4MmUyZGYzOWU2NWM3YWFi/HNWSZGST.m3u8
-#EXTINF:-1,超高清频道 · 四川卫视4K超高清
-https://hcmmslivef.scgczm.com/live/4ksctv1.m3u8?auth_key=1797209429-0-0-20caf7136f5c50642046a317630b6be9
 #EXTINF:-1,地面频道 · 经济生活
 https://s1.pull.hebrts.cn/a7f3/m7p3.m3u8
 #EXTINF:-1,地面频道 · 都市
@@ -90,19 +88,19 @@ http://stream2.jlntv.cn/baicheng1/sd/live.m3u8?_upt=38fb03bc1743340233
 #EXTINF:-1,地面频道 · 白山新闻综合频道
 http://stream2.jlntv.cn/baishan1/sd/live.m3u8?_upt=76b153931743154677
 #EXTINF:-1,地面频道 · 江苏城市频道
-https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=ed04117358c072ef040cb0de1d9e3018&txTime=6B1F3DB1
+https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=5e6d566762d410719c082750caa0c94c&txTime=6B200746
 #EXTINF:-1,地面频道 · 江苏综艺频道
-https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=8cf6cb297f04b824b09148885ef0181f&txTime=6B1F3DB1
+https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=e7cc1d8692c54e3ddaacf397b0eacc84&txTime=6B200746
 #EXTINF:-1,地面频道 · 江苏影视频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=fb75a93932f811b77007a7214c01ccf8&txTime=6B1F3DB1
+https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=bfcfce7c871033e095f0436ebccb8680&txTime=6B200746
 #EXTINF:-1,地面频道 · 江苏新闻频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=b264554f18f880c81ca103e871ef93db&txTime=6B1F3DB2
+https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=d7d412a4e8f6bb4b6fea269a184055d1&txTime=6B200747
 #EXTINF:-1,地面频道 · 江苏体育休闲频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=176b5fcbfddba6a8f4aafd7f9b47cf5d&txTime=6B1F3DB2
+https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=20a82e600a25cdca3783ec94d0a94600&txTime=6B200747
 #EXTINF:-1,地面频道 · 江苏优漫卡通频道
-https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=3748804ad25dde2064cd445b7cafcbe0&txTime=6B1F3DB2
+https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=8308b69ca74f04ac15891dd7f10523a9&txTime=6B200747
 #EXTINF:-1,地面频道 · 常州新闻综合频道
-https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=88c5f71911a4de40f57ce25f783a2394&txTime=6B1F3DB2
+https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=365132c2dd3e4a2dced7648237cd3399&txTime=6B200747
 #EXTINF:-1,地面频道 · 温州新闻综合
 http://play-qk.wzrb.com.cn/live/1728463192330572.m3u8?auth_key=2109032891-727f77061cb64723a1ace13b32355fe2-0-7ecddffead7bbd1662bf36bced4845cf
 #EXTINF:-1,地面频道 · 衢州新闻综合
@@ -143,6 +141,8 @@ https://pull2.ngcz.tv/SXRM/CZ20261211.m3u8?auth_key=1796953744-0-0-88d487466e26d
 https://live.changdejia.com/cdtv-pdzb/xwzh-zgst.m3u8?auth_key=1791936989-0-0-e52380b72a3ee3c60a41a8904121a166
 #EXTINF:-1,地面频道 · 广州综合
 https://tencentplaybusiness.gztv.com/live/zonghes.m3u8
+#EXTINF:-1,地面频道 · 珠海新闻综合
+https://publive.zhrct.com/zhtv1/zhtv1.m3u8?auth_key=1846377627-0-0-0299971d8df328389d66143f799797aa
 #EXTINF:-1,地面频道 · 梅州综合
 https://livepull.hellohakka.cn/live/ch_zonghe.m3u8
 #EXTINF:-1,地面频道 · 汕尾新闻综合
