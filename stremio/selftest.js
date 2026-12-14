@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const core = require('./lib/cnav-core.js');
-const { createHandler, behaviorHintsFor, DEFAULT_STREAM_UA } = require('./lib/handler.js');
+const { createHandler, behaviorHintsFor, DEFAULT_STREAM_UA, qualityRank } = require('./lib/handler.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -128,6 +128,29 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
   } else {
     console.log('· catalog.json 不存在，跳过目录自检');
   }
+
+  // 3) 多清晰度：自制 catalog，验证全档返回 + 高清排前 + 各档独立现签
+  {
+    const qcat = {
+      items: [{
+        id: 'm1', type: 'series', catalog: 'cnav.test', name: '多档测试', genre: '测试',
+        videos: [{ id: 'm1e1', season: 1, episode: 1, title: '第1集', baseUrl: 'https://vod.chinaaudiovisual.cn/x/a-hd.mp4',
+          qualities: [
+            { definition: 'LD', url: 'https://vod.chinaaudiovisual.cn/x/a-ld.mp4', height: 540, bitrate: 900 },
+            { definition: 'HD', url: 'https://vod.chinaaudiovisual.cn/x/a-hd.mp4', height: 1080, bitrate: 3000 },
+            { definition: 'SD', url: 'https://vod.chinaaudiovisual.cn/x/a-sd.mp4', height: 720, bitrate: 1500 },
+          ] }],
+      }],
+    };
+    const QH = createHandler({ catalog: qcat, signVod: (b, ts) => require('./lib/cnav-core.js').vodStreamUrl(b, ts), signFile: () => '', liveStreamUrl: async () => ({ status: 0 }), expiryOf: () => 0 });
+    const qst = await QH.streamHandler('series', 'm1__s1e1');
+    ok('多清晰度: 返回3条stream', qst.streams.length === 3, `${qst.streams.length} 条`);
+    ok('多清晰度: 高清排第一', /HD/.test(qst.streams[0].title) && /1080p/.test(qst.streams[0].title), qst.streams[0].title);
+    ok('多清晰度: 顺序HD>SD>LD', /HD/.test(qst.streams[0].title) && /SD/.test(qst.streams[1].title) && /LD/.test(qst.streams[2].title), qst.streams.map(s=>s.title).join(' | '));
+    ok('多清晰度: 各档URL不同且带sign', new Set(qst.streams.map(s=>s.url.split('?')[0])).size === 3 && qst.streams.every(s=>/[?&]sign=/.test(s.url)));
+    ok('qualityRank HD>SD>LD', qualityRank({definition:'HD'}) > qualityRank({definition:'SD'}) && qualityRank({definition:'SD'}) > qualityRank({definition:'LD'}));
+  }
+
   console.log(`\n自检 ${pass}/${pass + fail} 通过`);
   process.exit(fail ? 1 : 0);
 })();

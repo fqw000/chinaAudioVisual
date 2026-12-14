@@ -20,7 +20,10 @@ china-audiovisual-protocol/
 │   ├── 05-直播403诊断与App抓包协作.md  gehua UA 子串黑名单(已实证) + 完整UA清单 + aptv配置 + APK UA来源
 │   ├── 06-认证时效与免刷新机制.md  token/sign/auth_key 时效层级 + 为何App不卡而列表会过期
 │   ├── 07-Stremio-Addon-现签方案.md  请求时现签(根治过期) + 出口IP实测 + 云/本地/nuvio部署
-│   └── 08-Stremio-Addon-完整使用说明.md  ★四模块(catalog/search/meta/stream)权威文档：设计评估+目录分层+字段表+部署+验证
+│   ├── 08-Stremio-Addon-完整使用说明.md  ★四模块(catalog/search/meta/stream)权威文档：设计评估+目录分层+字段表+部署+验证
+│   ├── 09-Meta富化方案-IMDb与TMDB.md  底层原生封面兜底 + TMDB 中文补 meta + 置信度过滤
+│   ├── 10-直播现取403根因与UA真相.md  三层根因 + WAF/IP 拦截 + proxyHeaders 注入白名单 UA 规范
+│   └── 11-多清晰度流说明.md  直播单码率(无多档) + 点播 LD/SD/HD 全档返回(HD在前) + 采集/注入
 ├── .github/workflows/
 │   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
 ├── src/                           核心实现（可运行代码）

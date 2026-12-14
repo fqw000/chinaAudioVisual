@@ -27,6 +27,22 @@ const VOD_TTL_MS = 6 * 3600 * 1000;
  */
 const DEFAULT_STREAM_UA = 'VLC/3.0.20 LibVLC/3.0.20';
 
+/** 清晰度排名：数值越大越清晰，用于把高清档排在 stream 列表前面 */
+const QUALITY_RANK = { OD: 5, UHD: 5, '4K': 5, '2160P': 5, HQ: 4.5, HD: 4, '1080P': 4, SQ: 4, SD: 3, '720P': 3, LD: 2, '540P': 2, '480P': 2 };
+const qualityRank = (q) => {
+  const def = String((q && q.definition) || '').toUpperCase();
+  if (QUALITY_RANK[def]) return QUALITY_RANK[def];
+  const h = Number((q && q.height) || 0);
+  return h >= 2160 ? 5 : h >= 1080 ? 4 : h >= 720 ? 3 : h >= 480 ? 2 : 1;
+};
+/** 清晰度档位的展示名，如 "HD 1080p · 3013kbps" */
+function qualityLabel(q) {
+  const def = String((q && q.definition) || '').toUpperCase() || 'SD';
+  const res = q && q.height ? `${q.height}p` : (q && q.width ? `${q.width}×${q.height}` : '');
+  const br = q && q.bitrate ? ` · ${Math.round(q.bitrate)}kbps` : '';
+  return `${def}${res ? ' ' + res : ''}${br}`;
+}
+
 /**
  * 按 Stremio 官方规范构造 stream.behaviorHints。
  * @param {string} url        流地址
@@ -271,16 +287,35 @@ function createHandler(deps) {
       return { streams: [] };
     }
 
-    // 影视：纯签名，零网络
-    const base = video ? video.baseUrl : (item.videos || [])[0]?.baseUrl;
+    // 影视：纯签名，零网络。若构建期注入了 qualities（aliVodInfo.playInfos 全档），
+    // 则为每个清晰度各出一 stream，高清排前；否则回退单条 baseUrl（旧行为）。
+    const v = video || (item.videos || [])[0];
+    if (!v) return { streams: [] };
+    const qualities = Array.isArray(v.qualities) && v.qualities.length
+      ? v.qualities.slice().sort((a, b) => qualityRank(b) - qualityRank(a))
+      : null;
+    const metaLine = `${item.genre || ''} · ${[v.dur ? '时长 ' + v.dur : '', v.size ? '大小 ' + v.size : ''].filter(Boolean).join(' · ')}`.trim();
+    if (qualities) {
+      const baseLabel = epLabel || item.name;
+      return { streams: qualities.map((q, i) => {
+        const u = signVod(q.url, now);
+        return {
+          url: u,
+          title: `中国视听 · ${qualityLabel(q)}`,
+          name: `${baseLabel} · ${qualityLabel(q)}${i === 0 ? ' · 高清优先' : ''}`,
+          description: metaLine,
+          behaviorHints: behaviorHintsFor(u),
+        };
+      }) };
+    }
+    const base = v.baseUrl;
     if (!base) return { streams: [] };
     const url = signVod(base, now);
-    const exp = now + VOD_TTL_MS;
     return { streams: [{
       url,
       title: '中国视听 · 现签',
       name: epLabel ? `${epLabel} · 现签` : `${item.name} · 现签`,
-      description: `${item.genre || ''} · ${[video && video.dur ? '时长 ' + video.dur : '', video && video.size ? '大小 ' + video.size : ''].filter(Boolean).join(' · ')}`.trim(),
+      description: metaLine,
       // VOD 为 https mp4，按规范 notWebReady:false 即可；无需注入 UA（VOD 无 UA 限制）
       behaviorHints: behaviorHintsFor(url),
     }] };
@@ -319,4 +354,4 @@ function createHandler(deps) {
   return { route, manifest, catalogHandler, metaDetail, streamHandler, posterFor, itemById, videoById };
 }
 
-module.exports = { createHandler, posterFor, behaviorHintsFor, DEFAULT_STREAM_UA };
+module.exports = { createHandler, posterFor, behaviorHintsFor, DEFAULT_STREAM_UA, qualityRank, QUALITY_RANK };
