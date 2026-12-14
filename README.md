@@ -25,9 +25,10 @@ china-audiovisual-protocol/
 │   ├── 10-直播现取403根因与UA真相.md  三层根因 + WAF/IP 拦截 + proxyHeaders 注入白名单 UA 规范
 │   └── 11-多清晰度流说明.md  直播单码率(无多档) + 点播 LD/SD/HD 全档返回(HD在前) + 采集/注入
 ├── .github/workflows/
-│   └── update-playlists.yml       每 2 小时定时刷新 out/（自动续期 token/sign）
+│   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
-│   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）
+│   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）；--export 按 IPTV 规范导出直播 m3u8
+│   ├── upgrade-live-format.js     离线把已有 live.m3u8 升级为 IPTV 规范（tvg-*/请求头注释，秒级）
 │   ├── cn_sign.py                 sign 生成工具（Python / pycryptodome）
 │   ├── cnav_probe.py              API 探针 + 游客 token 自助申请
 │   ├── cnav_token.py              token 缓存与管理
@@ -192,6 +193,7 @@ china-audiovisual-protocol/
 9. **[09 · Meta 富化方案：IMDb + TMDB](docs/09-Meta富化方案-IMDb与TMDB.md)** —— 构建期富化真实海报/简介/年份/评分/logo：三接口实测、方案对比、置信度过滤、TMDB key 硬前提与端点回退。
 10. **[10 · 直播现取 403 根因与 UA 真相](docs/10-直播现取403根因与UA真相.md)** —— 三层根因（WAF/IP 拦截 + 过期快照 + CDN UA 黑名单）+ 结构化诊断 + proxyHeaders 注入白名单 UA 规范。
 11. **[11 · 多清晰度流说明](docs/11-多清晰度流说明.md)** —— 直播单码率（无多档）+ 点播 LD/SD/HD 全档返回（HD 在前）+ 采集/注入流程。
+12. **[12 · 直播 M3U8 规范与 Action 定时触发](docs/12-直播M3U8规范与Action定时触发.md)** —— IPTV m3u8（x-tvg-url/tvg-id/tvg-logo/group-title）+ 请求头注释 + GitHub schedule 延迟/丢弃根因与多点错峰/外部 cron 兜底。
 
 ---
 

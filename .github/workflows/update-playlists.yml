@@ -5,9 +5,18 @@ name: 定时刷新播放列表 (out/)
 
 on:
   schedule:
-    # 每 2 小时跑一次（UTC）。整数点错开高峰，避开整点的 WAF 限流。
-    - cron: '18 */2 * * *'
+    # GitHub 官方明确：schedule 是「尽力而为」，高负载（尤其整点）会延迟甚至丢弃排队任务，
+    # 无法保证准时。原单点 '18 */2' 一旦被丢就得等 2 小时，且实测多为手动触发。
+    # 修复：每小时 2 个错峰时间点（第 11、41 分，均避开整点高峰），命中率大幅提升；
+    # 两点间隔 30 分钟 > 单次运行时长（约 20 分钟），不会因 concurrency 大量排队。
+    # cron 为 UTC：11/41 分对应北京时间 08:11/08:41 起每小时两次。
+    - cron: '11 * * * *'
+    - cron: '41 * * * *'
   workflow_dispatch: # 允许在 Actions 页面手动触发（改完脚本后可立即验证）
+  # 外部定时兜底：GitHub 自带 schedule 不可靠，可用 cron-job.org 等外部服务每 30 分钟
+  # POST 一次 repository_dispatch 来稳定触发（见 docs/12 外部兜底章节）。
+  repository_dispatch:
+    types: [refresh-playlists]
 
 # 用仓库内置 GITHUB_TOKEN 提交，不要把个人 PAT 写进仓库或 workflow。
 permissions:

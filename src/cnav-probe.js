@@ -56,6 +56,15 @@ const API = 'https://api.chinaaudiovisual.cn';
 const APP_VER = '1.1.3';
 const UA = 'cnav-probe/2.0 (+node)';
 
+// IPTV M3U8 导出：EPG 源与播放器请求头（可用环境变量覆盖，便于换 EPG / UA）
+// x-tvg-url 指向标准 XMLTV 节目单；置空则头部省略该属性。
+const EPG_URL = process.env.CNAV_EPG_URL ||
+  'https://epg.112114.xyz/pp.xml';
+// 直播流必须带白名单 UA 才能过 gehua CDN 的 Tengine UA ACL；用 VLC 可识别的
+// #EXTVLCOPT:http-user-agent= 标签随每条流注入，IPTVChecker/aptv/VLC 均支持。
+const PLAYER_UA = process.env.CNAV_PLAYER_UA ||
+  'VLC/3.0.20 LibVLC/3.0.20';
+
 /**
  * 播放探测可用的 UA 预设。
  * 2026-12-11 实测：gehua CDN（Tengine）有 UA 黑名单——凡是 UA 以 Mozilla/5.0
@@ -2366,6 +2375,23 @@ function exportPlaylists(ctx, dir) {
     return m ? m[1].trim() : '';
   };
 
+  // ── 直播元数据：从 api 阶段 addrs[kind=live] 提取 频道名 → {logo, code} ──
+  // note 形如「code=27748  · 封面 https://api.chinaaudiovisual.cn/storage/216*216*xxx.jpg」
+  const liveMeta = {};
+  const normName = (s) => String(s || '').replace(/[\s·•\-—_（）()]/g, '').replace(/超高清|4K/gi, '').toLowerCase();
+  for (const r of LOG.records) {
+    for (const a of (r.addrs || [])) {
+      if (!a || a.kind !== 'live' || !a.label) continue;
+      const note = Array.isArray(a.note) ? a.note.join(' ') : String(a.note || '');
+      const code = (note.match(/code=(\d+)/) || [])[1] || '';
+      const logo = (note.match(/(https?:\/\/[^\s]+?\.(?:jpe?g|png))/i) || [])[1] || '';
+      const key = normName(a.label);
+      if (!liveMeta[key] || (logo && !liveMeta[key].logo)) {
+        liveMeta[key] = { logo, code, name: String(a.label).trim() };
+      }
+    }
+  }
+
   // ── 直播：只从实测可播的 play 记录取「完整 m3u8」直链 ──
   for (const r of LOG.records) {
     if (r.phase !== 'play' || !r.ok || r.kind !== 'live') continue;
@@ -2374,7 +2400,12 @@ function exportPlaylists(ctx, dir) {
     if (!/^https?:\/\//i.test(url)) url = '';
     if (!url && /\.m3u8(\?|$)/i.test(src) && !r.header) url = src;
     if (url && /^https?:\/\//i.test(url)) {
-      live.push({ board: r.board || boardOf(r), title: r.title || '', url });
+      const title = r.title || '';
+      const board = r.board || boardOf(r);
+      // 纯频道名（去 board 前缀）用于 tvg-name / tvg-id / 查台标
+      const short = title.includes('·') ? title.split('·').pop().trim() : title;
+      const meta = liveMeta[normName(short)] || liveMeta[normName(title)] || {};
+      live.push({ board, title, short, url, logo: meta.logo || '', code: meta.code || '', tvgId: meta.code || normName(short) });
     }
   }
 
@@ -2452,6 +2483,8 @@ function exportPlaylists(ctx, dir) {
   const expLiveStr = fmtDT(expLive.ms), expVodStr = fmtDT(expVod.ms);
 
   const esc = (s) => String(s || '').replace(/[\r\n#]+/g, ' ').trim();
+  // M3U8 属性值内需转义双引号与反斜杠（tvg-id/tvg-name/tvg-logo/group-title）
+  const attr = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').trim();
   const ext = (title) => `#EXTINF:-1,${esc(title)}`;
 
   try { fs.mkdirSync(dir, { recursive: true }); }
@@ -2461,15 +2494,18 @@ function exportPlaylists(ctx, dir) {
     // 播放验证说明：gehua 直播 CDN 有 Tengine UA ACL 白名单，IPTVChecker/aptv 需配置 UA
     // 才能播 gehua 频道（用户已实证）。vod 走阿里云 VOD，不受此限制。
     const uaNotes = /直播/.test(label) ? [
-      '# ── 播放验证（UA 限制，重要）────────────────────────',
-      '# gehua 直播 CDN 有 Tengine UA ACL（子串黑名单，大小写不敏感）：aptv/IPTVChecker 必须配置 UA 才能播',
-      '# ✅ 可用 UA(实测200)：aliplayer(任意变体)、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe(不含Lavf)、',
-      '#     nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、PerfectPlayer、cnav-probe、空UA',
-      '# ❌ 被拒 UA(403)：UA 中含 mozilla / chrome / lavf / go-http-client / tivimate 任一子串即拒',
-      '#     （含在中间也拒、大小写不敏感；如 IPTVChecker 默认 TiviMate、ffmpeg 默认 Lavf/60.x 都会中招）',
-      '# App 抓包原值(可用)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)',
-      '# 配置方法：aptv/IPTVChecker → 设置 → User-Agent，填上面任一「可用 UA」（如 aliplayer 原值或 VLC）即可播',
-      '# 实测：28 个 UA 控制变量，21 可播 / 7 被拒；详见 docs/05-直播403诊断与App抓包协作.md',
+      '# ── 请求头要求（重要 · 播放器必读）──────────────────────',
+      '# 本文件直播流须带【白名单 User-Agent】才能过 gehua CDN 的 Tengine UA ACL（子串黑名单，大小写不敏感）：',
+      '#   ✅ 可用(实测200)：aliplayer(任意变体)、VLC、mpv、PotPlayer、curl、wget、ffmpeg(不含Lavf)、',
+      '#        nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、PerfectPlayer、cnav-probe、空UA',
+      '#   ❌ 被拒(403)：UA 含 mozilla / chrome / lavf / go-http-client / tivimate 任一子串即拒',
+      '#        （含在中间也拒、大小写不敏感；如 IPTVChecker 默认 TiviMate、ffmpeg 默认 Lavf/60.x 都会中招）',
+      `# 每条流已随附 #EXTVLCOPT:http-user-agent=${PLAYER_UA}`,
+      '#   VLC / IPTVChecker / aptv / Perfect Player 会自动读取该标签带 UA，通常无需再手动设置；',
+      '#   若播放器忽略该标签，请在「设置 → User-Agent」手动填：VLC/3.0.20 LibVLC/3.0.20',
+      '#       （或 App 抓包原值：aliplayer(appv=1.1.3(1)&av=7.2.0&os=iOS&ov=16.2&dm=iPhone15,3)）',
+      '# 鉴权：URL 内已含 auth_key/txTime/sign（有效期见头部「预计失效时间」），无需额外请求头；',
+      '#   过期表现 403，重跑 --export 生成新地址。详见 docs/05 与 docs/10。',
       '# ──────────────────────────────────────────────────',
     ] : [
       '# ── 播放验证 ──────────────────────────────────────',
@@ -2478,8 +2514,11 @@ function exportPlaylists(ctx, dir) {
       '# 直播频道的 gehua UA 白名单配置说明见 live.m3u8 头部',
       '# ──────────────────────────────────────────────────',
     ];
+    const isLive = /直播/.test(label);
+    const m3uHead = isLive && EPG_URL
+      ? `#EXTM3U x-tvg-url="${attr(EPG_URL)}"` : '#EXTM3U';
     return [
-      '#EXTM3U',
+      m3uHead,
       `# 中国视听 · ${label} · ${n} 条`,
       `# 生成时间: ${genStr}`,
       `# 预计失效时间: ${expStr}  ← ${expNote}`,
@@ -2487,7 +2526,9 @@ function exportPlaylists(ctx, dir) {
       '#   旧版本曾把签发时刻误当到期时刻，标注比实际早约 2 小时——若按旧标注判过期会误判，以遇 403 为准。',
       '# 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可',
       ...uaNotes,
-      '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
+      isLive
+        ? '# 频道行遵循 IPTV M3U8 规范：#EXTINF:-1 tvg-id="" tvg-name="" tvg-logo="" group-title="",显示名'
+        : '# 分组用标准 #EXTGRP 标签，VLC/IPTVChecker 可按 Group 筛选',
       '#',
     ];
   };
@@ -2504,9 +2545,21 @@ function exportPlaylists(ctx, dir) {
     });
   };
 
-  // live.m3u8
+  // live.m3u8（IPTV M3U8 规范：tvg-id/tvg-name/tvg-logo/group-title + 请求头标签）
   const liveLines = head('电视台直播（完整 m3u8）', L.length, expLiveStr, expLive.note);
-  L.forEach((x) => { liveLines.push(ext(`${x.board ? x.board + ' · ' : ''}${x.title}`)); liveLines.push(x.url); });
+  let lastLiveGroup = null;
+  L.forEach((x) => {
+    // 分组：标准 #EXTGRP + tvg group-title，方便 IPTVChecker/aptv 按组筛选
+    const group = x.board || '直播';
+    if (group !== lastLiveGroup) { liveLines.push(`#EXTGRP:${esc(group)}`); lastLiveGroup = group; }
+    const display = x.short || x.title;
+    const tvgName = display;
+    const tvgId = x.tvgId || normName(display);
+    // 请求头：VLC 系播放器读取该标签自动带白名单 UA 过 CDN ACL
+    liveLines.push(`#EXTVLCOPT:http-user-agent=${PLAYER_UA}`);
+    liveLines.push(`#EXTINF:-1 tvg-id="${attr(tvgId)}" tvg-name="${attr(tvgName)}" tvg-logo="${attr(x.logo)}" group-title="${attr(group)}",${esc(display)}`);
+    liveLines.push(x.url);
+  });
   fs.writeFileSync(path.join(dir, 'live.m3u8'), liveLines.join('\n') + '\n');
 
   // vod.m3u8（全量 + EXTGRP 分组）

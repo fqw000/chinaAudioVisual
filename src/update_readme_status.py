@@ -61,7 +61,7 @@ def build_block(live, vod):
         cell(live, "out/live.m3u8", "条直播"),
         cell(vod, "out/vod.m3u8", "条（含分组）"),
         "",
-        "> 直播为动态地址（auth_key 数十分钟级），影视 sign 约 6 小时；上表由 workflow 每 2 小时伴随导出刷新。测试前先看对应文件头的「预计失效时间」，403 即重跑 `--export`（或等自动更新）。",
+        "> 直播为动态地址（auth_key 数十分钟级），影视 sign 约 6 小时；上表由 workflow 每小时两次错峰伴随导出刷新。测试前先看对应文件头的「预计失效时间」，403 即重跑 `--export`（或手动触发 workflow）。",
         "<!-- STATUS:END -->",
     ])
 
