@@ -31,6 +31,7 @@ function handler() {
     signFile: (f, ts) => core.signFile(f, ts),
     liveStreamUrl: (code) => core.liveStreamUrl(code),
     expiryOf: (url) => core.expiryOf(url),
+    streamUA: core.SAFE_UA,
     exitIp: async () => {
       try { const r = await fetch('https://ipinfo.io/json'); if (r.ok) return await r.text(); } catch (_) {}
       return '{"ip":"(unavailable)"}';

@@ -51,6 +51,7 @@ const H = createHandler({
   signFile,
   liveStreamUrl,
   expiryOf,
+  streamUA: SAFE_UA,
   exitIp: async () => {
     try { return await (await fetch('https://ipinfo.io/json')).text(); } catch (_) { return '{"ip":"(unavailable)"}'; }
   },

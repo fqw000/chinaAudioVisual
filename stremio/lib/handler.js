@@ -15,6 +15,42 @@
 
 const VOD_TTL_MS = 6 * 3600 * 1000;
 
+/**
+ * 直播拉流用的 UA：gehua CDN 对含 mozilla/chrome/lavf/tivimate 等的 UA 返回
+ * 403 UA ACL blacklist。按 Stremio 官方 Stream 规范，用 behaviorHints.proxyHeaders.request
+ * 注入 User-Agent，让 Stremio 自带的 streaming server 代理该 url 时带上白名单 UA。
+ * 官方文档：https://stremio.github.io/stremio-addon-sdk/api/responses/stream.html
+ *   "proxyHeaders: ... object containing request and response which include the headers
+ *    that should be used for the stream (example: { "request": { "User-Agent": "Stremio" } })"
+ *   "When using this property, you must also set notWebReady: true"
+ * 可用覆盖：createHandler({ streamUA })；三个入口默认都用这个值。
+ */
+const DEFAULT_STREAM_UA = 'VLC/3.0.20 LibVLC/3.0.20';
+
+/**
+ * 按 Stremio 官方规范构造 stream.behaviorHints。
+ * @param {string} url        流地址
+ * @param {object} opt
+ *   - proxyUA: 需要注入的 User-Agent；给出则生成 proxyHeaders.request 并强制 notWebReady:true
+ *   - forceWebReady: 显式覆盖（默认按 URL 判定：非 https 或非 mp4 → true）
+ */
+function behaviorHintsFor(url, opt = {}) {
+  const { proxyUA = '', forceWebReady } = opt;
+  const isHttps = /^https:/i.test(String(url || ''));
+  const isMp4 = /\.mp4(?:$|[?#])/i.test(String(url || ''));
+  // 官方规范：URL 不支持 https 或不是 MP4 → notWebReady 必须 true（m3u8/HLS 即属此类）
+  let notWebReady = !isHttps || !isMp4;
+  if (typeof forceWebReady === 'boolean') notWebReady = !forceWebReady;
+  const hints = {};
+  // 官方规范：使用 proxyHeaders 时必须同时 notWebReady:true
+  if (proxyUA) {
+    notWebReady = true;
+    hints.proxyHeaders = { request: { 'User-Agent': proxyUA } };
+  }
+  hints.notWebReady = notWebReady;
+  return hints;
+}
+
 /** 稳定的小写哈希（用于占位封面配色），避免依赖 crypto */
 function hash(s) {
   let h = 2166136261;
@@ -43,6 +79,7 @@ const esc = (s) => String(s == null ? '' : s);
 function createHandler(deps) {
   const {
     catalog, signVod, signFile, liveStreamUrl, expiryOf, exitIp,
+    streamUA = DEFAULT_STREAM_UA,
     name = '中国视听 (CNTV)', version = '2.0.0',
   } = deps;
 
@@ -213,8 +250,8 @@ function createHandler(deps) {
             url: r.url,
             title: '中国视听 · 直播（现取）',
             name: `${ch.title || item.name}${exp ? ' · ' + fmtClock(exp) + ' 到期' : ''}`,
-            description: `${item.name} · code=${ch.code} · 点播时现取新鉴权地址`,
-            behaviorHints: { notWebReady: false },
+            description: `${item.name} · code=${ch.code} · 点播时现取新鉴权地址 · 已按规范注入白名单 UA`,
+            behaviorHints: behaviorHintsFor(r.url, { proxyUA: streamUA }),
           }] };
         }
       }
@@ -227,8 +264,8 @@ function createHandler(deps) {
           url: ch.fallbackUrl,
           title: '中国视听 · 直播（构建期快照，多半已失效）',
           name: `${ch.title || item.name} · 现取失败：${reason}`,
-          description: `${hint}。此静态地址是构建时抓取的快照，auth_key 有效期约 2 小时，通常已过期；即使地址新鲜，播放器也需用 VLC/aliplayer 等白名单 UA 才能过 CDN。`,
-          behaviorHints: { notWebReady: false },
+          description: `${hint}。此静态地址是构建时抓取的快照，auth_key 有效期约 2 小时，通常已过期；已按规范注入白名单 UA，但仍需地址本身未过期才能过 CDN。`,
+          behaviorHints: behaviorHintsFor(ch.fallbackUrl, { proxyUA: streamUA }),
         }] };
       }
       return { streams: [] };
@@ -244,7 +281,8 @@ function createHandler(deps) {
       title: '中国视听 · 现签',
       name: epLabel ? `${epLabel} · 现签` : `${item.name} · 现签`,
       description: `${item.genre || ''} · ${[video && video.dur ? '时长 ' + video.dur : '', video && video.size ? '大小 ' + video.size : ''].filter(Boolean).join(' · ')}`.trim(),
-      behaviorHints: { notWebReady: false },
+      // VOD 为 https mp4，按规范 notWebReady:false 即可；无需注入 UA（VOD 无 UA 限制）
+      behaviorHints: behaviorHintsFor(url),
     }] };
   }
 
@@ -281,4 +319,4 @@ function createHandler(deps) {
   return { route, manifest, catalogHandler, metaDetail, streamHandler, posterFor, itemById, videoById };
 }
 
-module.exports = { createHandler, posterFor };
+module.exports = { createHandler, posterFor, behaviorHintsFor, DEFAULT_STREAM_UA };

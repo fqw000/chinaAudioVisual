@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const core = require('./lib/cnav-core.js');
-const { createHandler } = require('./lib/handler.js');
+const { createHandler, behaviorHintsFor, DEFAULT_STREAM_UA } = require('./lib/handler.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -73,6 +73,17 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     const liveMovie = catalog.items.find((x) => x.catalog === 'cnav.live' && x.videos.some((v) => v.code));
     const liveSt = await H.streamHandler('movie', liveMovie.videos[0].id);
     ok('直播 movie stream 有回退', liveSt.streams.length >= 1 && !!liveSt.streams[0].url);
+    // 官方 Stream 规范：proxyHeaders 必须配合 notWebReady:true，且注入 User-Agent
+    const lh = liveSt.streams[0].behaviorHints || {};
+    ok('直播流 notWebReady=true(规范)', lh.notWebReady === true);
+    ok('直播流 proxyHeaders.request.User-Agent', !!(lh.proxyHeaders && lh.proxyHeaders.request && lh.proxyHeaders.request['User-Agent']),
+      (lh.proxyHeaders && lh.proxyHeaders.request && lh.proxyHeaders.request['User-Agent']) || '无');
+    ok('默认 UA 为白名单 VLC', /VLC\/3\.0\.20/.test(DEFAULT_STREAM_UA));
+    const vh = st.streams[0].behaviorHints || {};
+    ok('VOD(https mp4) notWebReady=false', vh.notWebReady === false);
+    ok('VOD 不注入 proxyHeaders', !vh.proxyHeaders);
+    ok('behaviorHintsFor 非mp4自动True', behaviorHintsFor('https://x/a.m3u8').notWebReady === true);
+    ok('behaviorHintsFor https mp4为False', behaviorHintsFor('https://x/a.mp4').notWebReady === false);
     // 直播频道=单集 movie：meta 不输出 videos（不显示成 1 集 series），但 stream 仍可用
     const lmMeta = H.metaDetail(liveMovie).meta;
     ok('直播 movie meta 无 videos', Array.isArray(lmMeta.videos) && lmMeta.videos.length === 0);

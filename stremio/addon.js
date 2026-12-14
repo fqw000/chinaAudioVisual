@@ -63,6 +63,7 @@ const H = createHandler({
   signFile: (f, ts) => core.signFile(f, ts),
   liveStreamUrl: (code) => core.liveStreamUrl(code),
   expiryOf: (url) => core.expiryOf(url),
+  streamUA: core.SAFE_UA,
   exitIp,
 });
 
