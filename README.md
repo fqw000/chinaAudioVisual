@@ -38,7 +38,7 @@ china-audiovisual-protocol/
 │   ├── lib/cnav-core.js / aes-js.js   签名核心（node:crypto 版 + 纯 JS AES 版）
 │   ├── build-catalog.js           从 out/+探针生成目录 v3（直播 movie 平铺 + 影视展开 series）
 │   ├── catalog.json               9 栏目 / 3185 items（直播132 movie+影视3053 series）/ 9945 视频
-│   ├── selftest.js                离线自检 35/35
+│   ├── selftest.js                离线自检 47/47
 │   └── README.md / vercel.json / wrangler.toml   部署说明与配置
 ├── examples/                      批量 curl 验证脚本（可直接 bash 运行）
 │   ├── curl-all-full.sh           全量 776 条 curl（按用途编号、去重）
@@ -183,6 +183,8 @@ china-audiovisual-protocol/
 7. **[07 · Stremio Addon 现签方案](docs/07-Stremio-Addon-现签方案.md)** —— 出口 IP 实测、请求时现签、云/本地/nuvio 部署。
 8. **[08 · Stremio Addon 完整使用说明](docs/08-Stremio-Addon-完整使用说明.md)** —— ★catalog/search/meta/stream 四模块权威文档：设计评估、9 栏目分层、字段完整性、安装部署、验证清单。
 9. **[09 · Meta 富化方案：IMDb + TMDB](docs/09-Meta富化方案-IMDb与TMDB.md)** —— 构建期富化真实海报/简介/年份/评分/logo：三接口实测、方案对比、置信度过滤、TMDB key 硬前提与端点回退。
+10. **[10 · 直播现取 403 根因与 UA 真相](docs/10-直播现取403根因与UA真相.md)** —— 三层根因（WAF/IP 拦截 + 过期快照 + CDN UA 黑名单）+ 结构化诊断 + proxyHeaders 注入白名单 UA 规范。
+11. **[11 · 多清晰度流说明](docs/11-多清晰度流说明.md)** —— 直播单码率（无多档）+ 点播 LD/SD/HD 全档返回（HD 在前）+ 采集/注入流程。
 
 ---
 

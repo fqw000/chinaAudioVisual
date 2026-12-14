@@ -3,7 +3,7 @@
 > 完整权威文档见 **[`docs/08-Stremio-Addon-完整使用说明.md`](../docs/08-Stremio-Addon-完整使用说明.md)**（设计评估 / 四模块 API / 字段表 / 部署 / 验证清单）。
 > 背景：[`docs/07`](../docs/07-Stremio-Addon-现签方案.md)（出口 IP 实测）｜[`docs/06`](../docs/06-认证时效与免刷新机制.md)｜[`docs/05`](../docs/05-直播403诊断与App抓包协作.md)（直播 UA）。
 
-状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **35/35** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
+状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **47/47** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
 
 ## 核心原理
 
@@ -59,7 +59,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json --token TO
 TMDB_API_KEY=你的key node stremio/enrich-meta.js
 node stremio/fetch-covers.js --probe /workspace/cnav-probe-full.json   # 大栏目若500: --only 27,29 --size 50 --merge
 node stremio/apply-covers.js
-node stremio/selftest.js                    # 35/35
+node stremio/selftest.js                    # 47/47
 ```
 
 部署 Vercel：`cd stremio && vercel`；CF Workers：`cd stremio && npx wrangler deploy`。三入口共用 `lib/handler.js`，四模块行为一致。
@@ -82,7 +82,7 @@ stremio/
 ├── native-covers.json    底层全量封面索引（11290 videoId / 12059 片名 / 200 台标）
 ├── meta-cache.json       文字富化缓存（生成物，可删重跑）
 ├── catalog.enriched.json 最终富化目录（3182/3185 真实图；存在则入口优先加载）
-├── selftest.js           离线自检（35/35）
+├── selftest.js           离线自检（47/47）
 ├── vercel.json / wrangler.toml
 └── README.md             本文件
 ```
