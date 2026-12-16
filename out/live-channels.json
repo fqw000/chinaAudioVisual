@@ -1,0 +1,1956 @@
+{
+  "meta": {
+    "source": "探针 api 阶段 addrs[kind=live]（/column/getColumnAllPager 频道列表）",
+    "probe": "cnav-probe-full.json",
+    "generated": "2026-12-16T14:06:25.078Z",
+    "totalChannels": 194,
+    "geHuaLiveChannels": 45,
+    "directChannels": 149,
+    "inCurrentM3u8": 66,
+    "missing": 128,
+    "missingGeHuaLive": 45,
+    "note": "form=geHuaLive 的频道需经 /storage/geHuaLive?code= 现取 302 才得到带 auth_key 的 CDN 直链；GitHub Actions 美国云机房 IP 被 WAF 403，exportPlaylists 又只导出 play.ok=true 的记录，故被静默丢弃。"
+  },
+  "channels": [
+    {
+      "name": "北京卫视",
+      "board": "超高清频道",
+      "code": "27747",
+      "logo": "https://api.chinaaudiovisual.cn/storage/880*880*f5f23f31372b6123516e7cb5351e0d41.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27747",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "东方卫视",
+      "board": "超高清频道",
+      "code": "31325",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*8ee5c99141c419cf101d7d5aac0d1458.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=31325",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "广东卫视",
+      "board": "超高清频道",
+      "code": "92428",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*496f835d0bce1b6efe0fcdd968116bc9.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92428",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "湖南卫视",
+      "board": "超高清频道",
+      "code": "27745",
+      "logo": "https://api.chinaaudiovisual.cn/storage/375*328*a7f9fcef80a5eb91bcc901989c4d445b.png",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27745",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": "http://hlsal-ldvt.qing.mgtv.com/nn_live/nn_x64/dWlwPTEyNy4wLjAuMSZ1aWQ9cWluZy1jbXMmbm5fdGltZXpvbmU9OCZjZG5leF9pZD1hbF9obHNfbGR2dCZ1dWlkPTliODY4NmU5ZTM2YzYwMmMmZT02OTE0NjA0JnY9MSZpZD1ITldTWkdTVCZzPTcwN2RiYTc2YzJjNmJmMTQ4MmUyZGYzOWU2NWM3YWFi/HNWSZGST.m3u8"
+    },
+    {
+      "name": "江苏卫视",
+      "board": "超高清频道",
+      "code": "27744",
+      "logo": "https://api.chinaaudiovisual.cn/storage/161*165*e1c2607814c610da94293df1f89bdf21.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27744?txSecret=511140e923c1885632535a3376d8c684&txTime=6B1C27DD",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=ab0a093a0df467768b91c524688224dc&txTime=6B1F3D55"
+    },
+    {
+      "name": "山东卫视",
+      "board": "超高清频道",
+      "code": "92426",
+      "logo": "https://api.chinaaudiovisual.cn/storage/134*131*496456cec1e5f8350f32eb40bb535a79.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92426",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": "https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=7bf78ac96c82cd4e79a42e2807dbdbc6&t=1797205271"
+    },
+    {
+      "name": "深圳卫视",
+      "board": "超高清频道",
+      "code": "92431",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*c29ab26ae7833e415cbd873918388fc7.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92431",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "四川卫视",
+      "board": "超高清频道",
+      "code": "16968",
+      "logo": "https://api.chinaaudiovisual.cn/storage/387*335*b6dd145761eb653159be384b2b57eb97.png",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=16968",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": "https://hcmmslivef.scgczm.com/live/4ksctv1.m3u8?auth_key=1797209429-0-0-20caf7136f5c50642046a317630b6be9"
+    },
+    {
+      "name": "浙江卫视",
+      "board": "超高清频道",
+      "code": "27750",
+      "logo": "https://api.chinaaudiovisual.cn/storage/164*159*348db9385fafc85f63398c13d82cd4c3.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27750",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "阿拉善盟台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1181*1181*2729909bb9617dde7ec34b4087d938ea.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735547046115053.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735547046115053.m3u8"
+    },
+    {
+      "name": "安徽公共频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*63a34dca063302c8297c5d3c5cd1eb99.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/ggtv.m3u8?txSecret=dc4b32e3220de934aa38e3f8e9cfe15d&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽国际频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*4e795513ca985bb85da9b6998009e906.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/gjtv.m3u8?txSecret=d17de021288dc173063072db72501f73&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽经济生活频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*bff50b8271f66cd5f54ea761a6c8ea3e.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/jjshtv.m3u8?txSecret=002c5d36f8956d31be1c550b8561a1a7&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽农业科教频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*4c35331488710acc5090e67728bab8ec.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/nykjtv.m3u8?txSecret=566cb22da0c8663bf5f0bca469b1f0bf&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽影视频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*6ec8862ee063d1d160d7c98a0d7e35c8.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/ystv.m3u8?txSecret=f965f3cc315e5d517a91f300228cc7cb&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽综艺体育频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/650*650*d0270435bcbd5fdb7ea484aaa365c2a8.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/zytytv.m3u8?txSecret=a851730068d441dec1a5bcf3c0210b29&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "巴彦淖尔台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/720*576*8632480c0250b22747fe5dcc2e9e2b70.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546423467029.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546423467029.m3u8"
+    },
+    {
+      "name": "巴中综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1764*1770*297117e4c7026fa9dee1f83c79f238d0.png",
+      "url": "https://bzrmtlive.bzitv.cn/live/240726Bztv001001.live.flv",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "白城新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/378*380*4a3df36f757ececcfd3594f262c620da.png",
+      "url": "http://stream2.jlntv.cn/baicheng1/sd/live.m3u8?_upt=38fb03bc1743340233",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/baicheng1/sd/live.m3u8?_upt=38fb03bc1743340233"
+    },
+    {
+      "name": "白山新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/346*353*08f4c4910aee4607db9b1707623099c2.png",
+      "url": "http://stream2.jlntv.cn/baishan1/sd/live.m3u8?_upt=76b153931743154677",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/baishan1/sd/live.m3u8?_upt=76b153931743154677"
+    },
+    {
+      "name": "蚌埠新闻",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*e90bd6da3400edb9abb442270b7f961e.png",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/bbtv.m3u8?txSecret=68fd9d29cac0f83d282a45158ec61fb3&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "包头台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/372*365*b0af45ed3bee1479b884e61a1f10d4f0.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546150395017.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546150395017.m3u8"
+    },
+    {
+      "name": "保山综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*dac7cba0a19c725ea26846a7a17752bd.png",
+      "url": "https://hwapi.yntv.net/7y80ii/7672o4.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "亳州综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*c3156e829acdad34cefc9672e585c0b4.png",
+      "url": "http://zbbf2.ahbztv.com/live/416.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://zbbf2.ahbztv.com/live/416.m3u8"
+    },
+    {
+      "name": "藏语卫视",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*cd270257840ff95d90fa8b2a7c8975cd.jpg",
+      "url": "https://live.vtibet.cn/live/ZYWS20261016.stream.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://live.vtibet.cn/live/ZYWS20261016.stream.m3u8"
+    },
+    {
+      "name": "常德新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*6a9168cf4485647f2c4c68529ec9f178.jpg",
+      "url": "https://live.changdejia.com/cdtv-pdzb/xwzh-zgst.m3u8?auth_key=1791936989-0-0-e52380b72a3ee3c60a41a8904121a166",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://live.changdejia.com/cdtv-pdzb/xwzh-zgst.m3u8?auth_key=1791936989-0-0-e52380b72a3ee3c60a41a8904121a166"
+    },
+    {
+      "name": "常州新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*fc13fd4a57ae9e322ed44a351d606ef9.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=173b9a54d4956ca6451fb79c0c94930a&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=88c5f71911a4de40f57ce25f783a2394&txTime=6B1F3DB2"
+    },
+    {
+      "name": "潮州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/100*100*67dafbbd140c7ae869567ed11b004555.jpg",
+      "url": "http://livezhpd.czbtv.com:38880/live/ctvzhpd.m3u8?secret=czbtv20260101",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "郴州新闻",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*9ac2a347d8c1cc89c478cccbcf76e92b.jpg",
+      "url": "https://pull2.ngcz.tv/SXRM/CZ20261211.m3u8?auth_key=1796953744-0-0-88d487466e26d2d4fefe0c4d34bd143c",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://pull2.ngcz.tv/SXRM/CZ20261211.m3u8?auth_key=1796953744-0-0-88d487466e26d2d4fefe0c4d34bd143c"
+    },
+    {
+      "name": "赤峰台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/294*294*79584a695509b37e1d216706cd578cee.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546697341033.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546697341033.m3u8"
+    },
+    {
+      "name": "重庆新闻",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*f8ed03966a61cc0c7a3fa2e524caaff9.jpg",
+      "url": "https://lwhtest.cbgcloud.cn/live/cbg_cqnews.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://lwhtest.cbgcloud.cn/live/cbg_cqnews.m3u8"
+    },
+    {
+      "name": "楚雄新闻频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/2225*1252*086ea453ed66d1d7e301aa3f87bc5381.png",
+      "url": "https://hwapi.yntv.net/ew265l/848y54.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "大理新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*804273fd2423ce69c695f65db6ceae18.png",
+      "url": "https://hwapi.yntv.net/ew265l/n944fg.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "大兴安岭新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*a44dc891aee3e506c15c1c36c65d40e9.jpg",
+      "url": "https://rmplive.hljtv.com/live/daxinganling.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "德宏新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*f2d6a482d1e7e1383cecce0eb2f5461b.png",
+      "url": "https://hwapi.yntv.net/ew265l/d919nz.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "迪庆新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*de1bc83f805e6bc27608d28b2e8b3511.png",
+      "url": "https://hwapi.yntv.net/ew265l/d543pi.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "东莞新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1080*1080*7d98c3cf9d1b3134371030376eeaea69.png",
+      "url": "https://stream.sun0769.com/dgrtv1/mp4tv1_1500/index.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://stream.sun0769.com/dgrtv1/mp4tv1_1500/index.m3u8"
+    },
+    {
+      "name": "都市",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*ba358ce7d588394ec645c479943b1de1.jpg",
+      "url": "https://s1.pull.hebrts.cn/a7f3/f5q8.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://s1.pull.hebrts.cn/a7f3/f5q8.m3u8"
+    },
+    {
+      "name": "鄂尔多斯台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/862*862*37ed36dbdf24332d71b777b57c6b49ca.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546299241021.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546299241021.m3u8"
+    },
+    {
+      "name": "抚州市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*eed5d9ee755892e679f58848e65bad20.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_fuzhou.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "公共新闻",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*e783bc08c8c70468cfe28f82a2d3b34f.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792055074527257?auth_key=1886663369-fc62324b8394423eb881cb2abeabc517-0-a618ee233fa7c69a5d1ae05df5e3a26c",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "广州综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/341*193*5a33098bfe1a2524642c2492d2f9481c.jpg",
+      "url": "https://tencentplaybusiness.gztv.com/live/zonghes.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://tencentplaybusiness.gztv.com/live/zonghes.m3u8"
+    },
+    {
+      "name": "杭州电视台综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*f8ab4a0995ad3e13fbfc6ce4008c0d87.jpg",
+      "url": "rtmp://play.htv-1.com/tv/htv1",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "河源综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/61*61*665d1dbc00648d8bfcc7b59671a7c60b.png",
+      "url": "http://tmpstream.hyrtv.cn/xwzh/sd/live.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "鹤岗新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1024*1024*7ff14b13e9d0356008c7afa3192923ba.png",
+      "url": "https://rmplive.hljtv.com/live/hegang.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑河新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*1a53b0fbe6c5b6346396015dd0f44e61.jpg",
+      "url": "https://rmplive.hljtv.com/live/heihe.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江都市频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/800*800*d33c065e2c561b1cb4ac93a299ff0947.jpg",
+      "url": "https://idclive.hljtv.com:4430/live/dushi_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江农业・科教频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/800*800*7bd6298b0874144c4df71908d8cf2c28.jpg",
+      "url": "https://idclive.hljtv.com:4430/live/hljgg_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江文体频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/800*800*9d61dd59dc6fc5910b43b4c52b41a04e.jpg",
+      "url": "https://idclive.hljtv.com:4430/live/hljwy_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江新闻法治频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/800*800*b44b5ba731aef191debd29f8f44103e6.jpg",
+      "url": "https://idclive.hljtv.com:4430/live/hljxw_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江影视频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/800*800*73ba006db051f73d384dc208a4e657fb.jpg",
+      "url": "https://idclive.hljtv.com:4430/live/hljys_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "红河综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*b9c62eab9a4815b0f41ec70c7ff15223.png",
+      "url": "https://hwapi.yntv.net/ew265l/b4v0s0.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "呼和浩特台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/232*232*63597900f87c7bd2c5874aa4ce75531d.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735545967595013.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735545967595013.m3u8"
+    },
+    {
+      "name": "呼伦贝尔台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/300*300*2a676ca43c1c65b835e056bfaee303a2.png",
+      "url": "http://play1-qk.nmtv.cn/live/1735546791130040.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546791130040.m3u8"
+    },
+    {
+      "name": "淮北新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*4457ca6a5b26839bb6f275cd04b017a4.png",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/hbds.m3u8?txSecret=ea62b957fe7309a56efe0793c9a6b7fb&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黄冈新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*728d90390e675ff66bd85cab890debb5.jpg",
+      "url": "https://p8.vzan.com/22461/665183782701132405/live.m3u8?zbid=22461&tpid=149921269",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://p8.vzan.com/22461/665183782701132405/live.m3u8?zbid=22461&tpid=149921269"
+    },
+    {
+      "name": "黄山新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*83b11d0ac8c383a0f3ec5953a0f2a919.png",
+      "url": "http://hslive.hsnewsnet.com/lsdream/hve9Wjs/1000/live.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黄石新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*4c02226323999abe2db618800e80303c.jpg",
+      "url": "https://44721.hlsplay.aodianyun.com/tv_radio_44721/tv_channel_3031.m3u8?auth_key=3310696673-0-0-0a89119fd258cfc80ef8db3cbfc3e790&extra_key=OjVlA1M6NXaBp27VgwrWdnxkTx34iJChrdCA4wi2Rjq-VPDl85HsFAzyfCWsVw2SAwwrnpWzYlr8ckaC18qwAy7gCtg_rEnLiP0ti5JA9q32a6po3sDHlmrd9pUrSjQ2VoAGLXZmD_EA8_YXrUoHnnDfxDjRjzUclg6yWSDe8JE",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://44721.hlsplay.aodianyun.com/tv_radio_44721/tv_channel_3031.m3u8?auth_key=3310696673-0-0-0a89119fd258cfc80ef8db3cbfc3e790&extra_key=OjVlA1M6NXaBp27VgwrWdnxkTx34iJChrdCA4wi2Rjq-VPDl85HsFAzyfCWsVw2SAwwrnpWzYlr8ckaC18qwAy7gCtg_rEnLiP0ti5JA9q32a6po3sDHlmrd9pUrSjQ2VoAGLXZmD_EA8_YXrUoHnnDfxDjRjzUclg6yWSDe8JE"
+    },
+    {
+      "name": "惠州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/61*58*71458c7af664740e3a74e30b8dadbc45.png",
+      "url": "http://b.hzrtvbackup1.hztvmg.com/AppName/StreamName.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉安市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*c8acda8d79dfd6551d32933ef3194508.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jian.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林都市频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*8bc2c6f8ace86ffae6ed8d33b859978c.jpg",
+      "url": "https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/7e8474e6daea44ccaa5aa2300191439e/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林生活频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*e54de9ad48b3960ea3c0bcd4f88663bf.jpg",
+      "url": "https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/0a76740c72b74fabae611845aa21e06a/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林乡村频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*7648c62c98a6fa13c3c2eb7b336b80ed.jpg",
+      "url": "https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/3ffc4824dce54b92be185555923ce382/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/372*375*f7f20642c7043fbd5f3bfbc897787868.png",
+      "url": "http://stream2.jlntv.cn/jilin1/sd/live.m3u8?_upt=fc747c681743410988",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/jilin1/sd/live.m3u8?_upt=fc747c681743410988"
+    },
+    {
+      "name": "吉林影视频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*b7f92a429aa8fc9bcd016778c51df507.jpg",
+      "url": "https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/906341e6f19b4c4bacdc89941eb85d12/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林综艺文化频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/500*500*2934944d92e21a3938204e4b07a33bb8.jpg",
+      "url": "https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/b3925adaf01e41f287f482f0aea3d233/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江门综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1388*1372*123aa7dc4155fa409999dd6ac2b44928.jpg",
+      "url": "http://tidelive.jmtv.cn/lsdream/BRXH74E/800/z7ddRgH.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://tidelive.jmtv.cn/lsdream/BRXH74E/800/z7ddRgH.m3u8"
+    },
+    {
+      "name": "江苏城市频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*79d8c80084554c98029bb199c52f8cb5.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=94e8de3629cada53511e0013bbfa27cc&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=ed04117358c072ef040cb0de1d9e3018&txTime=6B1F3DB1"
+    },
+    {
+      "name": "江苏体育休闲频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*3ba1e02867353771670b5ba63a64a25f.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=b343a3920029e7a0c5c5d0b4511759f4&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=176b5fcbfddba6a8f4aafd7f9b47cf5d&txTime=6B1F3DB2"
+    },
+    {
+      "name": "江苏新闻频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*73e6471b642623f7e7aa7056ff78e341.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=8c59d9e5274c39513301ec0fe2c7f0f9&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=b264554f18f880c81ca103e871ef93db&txTime=6B1F3DB2"
+    },
+    {
+      "name": "江苏影视频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*4fd7d8b276bdc6cab083f7599e0c5d78.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=3f32e0fca236e0ba22286450d9e1f452&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=fb75a93932f811b77007a7214c01ccf8&txTime=6B1F3DB1"
+    },
+    {
+      "name": "江苏优漫卡通频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/230*194*d78a2a99af8bc6d12637cb5672a8923c.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=518471afaa6e22958c2428fd83e94ef9&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=3748804ad25dde2064cd445b7cafcbe0&txTime=6B1F3DB2"
+    },
+    {
+      "name": "江苏综艺频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*ebd076305b7f136cdc83bb3feddbf6c4.jpg",
+      "url": "https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=00e6a72b08462541ca74531ec3f28b4e&txTime=6B1C27F4",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://zjcn-live-play-encrypted.jstv.com/live/jszy_live.m3u8?txSecret=8cf6cb297f04b824b09148885ef0181f&txTime=6B1F3DB1"
+    },
+    {
+      "name": "江西都市频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*116202b1d45070b555920cfe7ce88f13.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv2.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江西公共·农业频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*dd6e9d9213a41e54de9bfe649e13793c.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv5.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江西经济·生活频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*2bcb98e4ad121656b56f5800d76a74c8.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv3.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江西少儿频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*3dae5c00c5fad94fefca6efe808bb549.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv6.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江西新闻频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*bd4a5dd2d105c8873f056852a105a4c8.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv7.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "教科影视",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*ecc790197e59dd456cca21099ca15d8c.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792059848292249?auth_key=1886667907-3d9b01248b784f0dad521e451a627376-0-810b24f67775043e86a4337d9660392c",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "晋中新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*25f14d0f1962a7f430f394a9286360a7.jpg",
+      "url": "https://live.jztvnews.cn/lsdream/40Xc057/1000/live.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "经济生活",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*f681e9f8157b18f1018fe6a1041fab16.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792060094123056?auth_key=1886668326-379148691825438db322fe5c1545be6b-0-ae4e25174445c06889d2da4cf99c48af",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://s1.pull.hebrts.cn/a7f3/m7p3.m3u8"
+    },
+    {
+      "name": "荆门新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*d50e32382d74c55f6ed219e809df2954.jpg",
+      "url": "https://stream.jmtv.com.cn/xwzh/sd/live.m3u8?_upt=341f4b8e1791883036",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://stream.jmtv.com.cn/xwzh/sd/live.m3u8?_upt=341f4b8e1791883036"
+    },
+    {
+      "name": "景德镇市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*1056845d7cfcd1ed967a56bd0e0ab318.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jingdezhen.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "九江市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*d0fa908697721c9cf5f167f7ab163a34.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_jiujiang.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "拉萨汉语综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/675*675*024968ad9827c1da141b1993756f32c9.jpg",
+      "url": "https://live.lasatv.cn/HYZH/20260114.m3u8?auth_key=1823328676-0-0-f010726bb255eac8c0aa85d86992d9dd",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://live.lasatv.cn/HYZH/20260114.m3u8?auth_key=1823328676-0-0-f010726bb255eac8c0aa85d86992d9dd"
+    },
+    {
+      "name": "丽江新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*74e6372ea75e74440173f369c1e9bfde.png",
+      "url": "https://hwapi.yntv.net/ew265l/ke88o9.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "辽源新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/377*379*51409437c341fe3d3e509bf1ea52e773.png",
+      "url": "http://stream2.jlntv.cn/liaoyuan1/sd/live.m3u8?_upt=4394dd011743349040",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/liaoyuan1/sd/live.m3u8?_upt=4394dd011743349040"
+    },
+    {
+      "name": "临沧新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*e9083e238873894cb25aa55a28d55ecb.png",
+      "url": "https://hwapi.yntv.net/6tt654/1i495z.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吕梁新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1254*1254*ad17ff30da0f0646b4d3aeb3bdd190f5.png",
+      "url": "https://live.llxw.cn:8088/rftlive/b8786a5cba024cd0938dbd3268b058f5/b8786a5cba024cd0938dbd3268b058f5.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://live.llxw.cn:8088/rftlive/b8786a5cba024cd0938dbd3268b058f5/b8786a5cba024cd0938dbd3268b058f5.m3u8"
+    },
+    {
+      "name": "茂名综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/242*214*58769f63af2c095431fe73005cda066e.jpg",
+      "url": "https://maoming-live2.itouchtv.cn/tv/mmzh.m3u8?auth_key=1792723085-0-0-343016f6b6a8d375a36d06513d516fd6",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "梅州综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/633*633*cd2e93f92c3e5eec01910f9d52d290a1.png",
+      "url": "https://livepull.hellohakka.cn/live/ch_zonghe.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://livepull.hellohakka.cn/live/ch_zonghe.m3u8"
+    },
+    {
+      "name": "民生休闲",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*9dae5c803a729dd381b8a99a92724055.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792059771757250?auth_key=1886667772-951bbd2034684d73940470ed3eebc32a-0-adc4291abba5c186e3ead67a1683e790",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "南昌市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*eedb7f8b544f3c9e86d365abe5e4689a.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_nanchang.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "内蒙古广播电视台经济生活频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*7a733a426ad24ad9b2f216f37f4d969f.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652200508020.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652200508020.m3u8"
+    },
+    {
+      "name": "内蒙古广播电视台蒙古语文化频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*cc3de100645ea111a8ea17cd1babf0ce.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652109096027.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652109096027.m3u8"
+    },
+    {
+      "name": "内蒙古广播电视台农牧频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*ffef0d1e082f8ee84a3a452a783a5e00.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652168071023.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652168071023.m3u8"
+    },
+    {
+      "name": "内蒙古广播电视台少儿频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*077abd4ec2517f7276807be8eaae6b82.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652083789030.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652083789030.m3u8"
+    },
+    {
+      "name": "内蒙古广播电视台文体娱乐频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*64bcaf0ccc311a9126772cef8b71d3c3.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652136365000.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652136365000.m3u8"
+    },
+    {
+      "name": "内蒙古广播电视台新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*1be1de8d029d8512390cf06cab017167.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652054950003.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652054950003.m3u8"
+    },
+    {
+      "name": "内蒙古蒙古语卫视",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*efbaccfaa7dee1ff0888f6316c98a0e1.png",
+      "url": "http://play1-qk.nmtv.cn/live/1769652018126032.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1769652018126032.m3u8"
+    },
+    {
+      "name": "宁夏公共频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1224*1214*622a8bcf8f78ad760fc4cecc613ee4f0.png",
+      "url": "https://hls.ningxiahuangheyun.com/live/nxgg1M.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "宁夏经济频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "",
+      "url": "https://hls.ningxiahuangheyun.com/live/nxjj1M.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "宁夏少儿频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "",
+      "url": "https://hls.ningxiahuangheyun.com/live/nxse1M.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "宁夏文旅频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "",
+      "url": "https://hls.ningxiahuangheyun.com/live/nxwl1M.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "怒江新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*163c23a66cc66d9c4bcdae8dfd37cd7d.png",
+      "url": "https://hwapi.yntv.net/s5xpv2/9r4ei4.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "萍乡市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/130*130*5bac4ff7c7731bd7156e5ac2168a3144.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_pingxiang.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "七台河新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*b77ceae214b0c3dfa5b65031145151e6.jpg",
+      "url": "https://rmplive.hljtv.com/live/qitaihe.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "齐齐哈尔新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*b2c9f59ac37485fa2547fa2b15f93123.jpg",
+      "url": "https://rmplive.hljtv.com/live/qiqihaer.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "钱江都市",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*4f9bc132af5fb660433eed8b397a6295.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792059352668052?auth_key=1886667371-a351173879224e5fbbb4412bf9f96eff-0-de13c2186941a507a27a3438213d2169",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "曲靖综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*132f22c075ca04da1545fe5790499a64.png",
+      "url": "https://hwapi.yntv.net/ew265l/9gp7eg.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "衢州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*a988a8d4afcae397f87d2c5b04843024.jpg",
+      "url": "https://hls.quklive.com/live/play-sh-21.quklive.com/1786269336829351.m3u8?auth_key=2108373975-c392e694efa24b488019f727154c3e3b-0-e9e4f6061d8c7f8764d17ff27f67ef9b",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://hls.quklive.com/live/play-sh-21.quklive.com/1786269336829351.m3u8?auth_key=2108373975-c392e694efa24b488019f727154c3e3b-0-e9e4f6061d8c7f8764d17ff27f67ef9b"
+    },
+    {
+      "name": "日喀则藏语",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*631ae2b2efdf869a588411f775a24dd3.jpg",
+      "url": "https://consolestream.rkzrm.cn:20323/8.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "日喀则汉语",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*7731771fb7d60d20d5d78058e70dca13.jpg",
+      "url": "https://consolestream.rkzrm.cn:20323/4.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "三农",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*286d5314d4625f8ac5adb1d3e828748e.jpg",
+      "url": "https://s1.pull.hebrts.cn/a7f3/a9s7.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://s1.pull.hebrts.cn/a7f3/a9s7.m3u8"
+    },
+    {
+      "name": "汕尾新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/99*102*49311b38cd368bc3065689b9004eeb13.png",
+      "url": "https://iswtv.swrtv.com/live/xwzhpd.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://iswtv.swrtv.com/live/xwzhpd.m3u8"
+    },
+    {
+      "name": "上饶市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*e6e404c066601ddb543cad2246e9a185.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_shangrao.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "韶关新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1024*969*0fbfffe208874660d45a44480da066f8.png",
+      "url": "https://live.sgmsw.cn/hls/lhx1FUeZg/playlist.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "少儿科教",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*c4ff67f072ede5360a9d1a46ffa4c448.jpg",
+      "url": "https://s1.pull.hebrts.cn/a7f3/r6t2.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://s1.pull.hebrts.cn/a7f3/r6t2.m3u8"
+    },
+    {
+      "name": "朔州生活娱乐",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*ad1e9a2ab7aeff3714d5802bc8754ba2.jpg",
+      "url": "rtmp://124.167.233.234:9935/live/shyl_sd",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "朔州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1254*1254*dcdd1f7c9ba12f609451ba5c8cc078b5.png",
+      "url": "rtmp://124.167.237.85:9935/live/xwzh2_sb",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "四平新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/378*379*beb4d5c7c2557ce6086ce942ba329eba.png",
+      "url": "http://stream2.jlntv.cn/sptv/sd/live.m3u8?_upt=f27750421743154598",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/sptv/sd/live.m3u8?_upt=f27750421743154598"
+    },
+    {
+      "name": "宿州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*1180a91945425bcd85d33f7e6286efee.png",
+      "url": "rtmp://live.ahsz.tv/video?token=5ee5b1c3db702657f412ed18d270cdb7/s10001-szzh",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "随州农村",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*8b60bcfbeeba95b6f1aa8041f2d4e255.jpg",
+      "url": "https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_305.m3u8?auth_key=1823568978-0-0-7c0ec8815d2245aa2e13412fc6160e28&extra_key=fAvoillCleDVd7SvVo9lUcPACyOi-_Nn_JzNKPkrnKWHgh5SvX_PM7J0T63piuntXLcDoAhh9BiE6HGuYBx8pr6QLyHeC_KfI-eOT8aR6nZeA0_BLY7fUXUSNVSSwuvWy8Bw1SzUGEZ-9t_CHCj7HeLX--0LhqX76kvVJzMISKo",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_305.m3u8?auth_key=1823568978-0-0-7c0ec8815d2245aa2e13412fc6160e28&extra_key=fAvoillCleDVd7SvVo9lUcPACyOi-_Nn_JzNKPkrnKWHgh5SvX_PM7J0T63piuntXLcDoAhh9BiE6HGuYBx8pr6QLyHeC_KfI-eOT8aR6nZeA0_BLY7fUXUSNVSSwuvWy8Bw1SzUGEZ-9t_CHCj7HeLX--0LhqX76kvVJzMISKo"
+    },
+    {
+      "name": "随州综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*60ab907ffa3e30b13384f990d5dc3ca3.jpg",
+      "url": "https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_304.m3u8?auth_key=1823568925-0-0-029e91e2989e58e0887f81afe4485b1a&extra_key=Kte7zJT-asFsiEaJRPj90F13NOjoog1bU1eoSk1doXMfDUXg4tTzwE8KlfXNEx_zPaRNs4sgJ3FgjdflPwCmt5MyVCQRYTdqGtndqcnvN4ZjoCuzp2ndEuL5yI0xAfhen_Y1HVaEYCuCFDbo02J-5J2OWTzAKcanI2fiBxa3UWU",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://34766.hlsplay.aodianyun.com/guangdianyun_34766/tv_channel_304.m3u8?auth_key=1823568925-0-0-029e91e2989e58e0887f81afe4485b1a&extra_key=Kte7zJT-asFsiEaJRPj90F13NOjoog1bU1eoSk1doXMfDUXg4tTzwE8KlfXNEx_zPaRNs4sgJ3FgjdflPwCmt5MyVCQRYTdqGtndqcnvN4ZjoCuzp2ndEuL5yI0xAfhen_Y1HVaEYCuCFDbo02J-5J2OWTzAKcanI2fiBxa3UWU"
+    },
+    {
+      "name": "通化新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/359*378*5f2ca6ef920edfbeed15d02c373e3461.png",
+      "url": "http://lsfb.avap.jilintv.cn/zqvk7vpj/channel/43ea5771aa44421591f9dfd2b71f1b9b/index.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "通辽台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/272*264*60e0d9c3ce5dce1aaca3c15073e14679.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546745882037.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546745882037.m3u8"
+    },
+    {
+      "name": "温州新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*fbc9db088a985686d7d16678479cf923.jpg",
+      "url": "http://play-qk.wzrb.com.cn/live/1728463192330572.m3u8?auth_key=2109032891-727f77061cb64723a1ace13b32355fe2-0-7ecddffead7bbd1662bf36bced4845cf",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play-qk.wzrb.com.cn/live/1728463192330572.m3u8?auth_key=2109032891-727f77061cb64723a1ace13b32355fe2-0-7ecddffead7bbd1662bf36bced4845cf"
+    },
+    {
+      "name": "文旅体育",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*97d2660ec1eb4f5b4789972191d57c22.jpg",
+      "url": "https://s1.pull.hebrts.cn/a7f3/z1w4.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://s1.pull.hebrts.cn/a7f3/z1w4.m3u8"
+    },
+    {
+      "name": "文山综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*b16ac48caf5c5ee96e26804de61d17c6.png",
+      "url": "https://hwapi.yntv.net/ew265l/29vf20.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "乌海台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1200*1200*37e832d8eb887b27554b131b366bbadb.png",
+      "url": "http://play1-qk.nmtv.cn/live/1735546358166026.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546358166026.m3u8"
+    },
+    {
+      "name": "乌兰察布台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/720*720*3e4df474ac567a697b811e0a315218ef.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546836103043.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546836103043.m3u8"
+    },
+    {
+      "name": "芜湖新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*4a2e30150d91973cfd2f68a59cc1efae.png",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/whpd.m3u8?txSecret=41713449ef0d5922f1506c590b1bea1c&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "锡林郭勒盟台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/201*183*d94df785aea604020674fe5593934494.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546994821050.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546994821050.m3u8"
+    },
+    {
+      "name": "襄阳经济生活",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1254*1254*aadf89825bfe2042168f405c2d32148c.jpg",
+      "url": "https://34911-live.hlsplay.aodianyun.com/tv_radio_34911/tv_channel_2675.m3u8?auth_key=1886573920-0-0-0c874626dbcfee156191d58656a2a594&extra_key=V0tf7CZxSXJnBfZiWdYR5wB7Th40anxBp9AAfWzI0Uw4a52A9VbbaWRUR0gZyO1M7jJIFlKk56UjPdNmxrd2BRZmEBr9wylt_FxPfoMbs3t6YZyY2vToTuhS9tbzf-ELFyYHPTJxRQ7vcpy427YK17z3hxJHnQuT0aNlNtJqInE",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://34911-live.hlsplay.aodianyun.com/tv_radio_34911/tv_channel_2675.m3u8?auth_key=1886573920-0-0-0c874626dbcfee156191d58656a2a594&extra_key=V0tf7CZxSXJnBfZiWdYR5wB7Th40anxBp9AAfWzI0Uw4a52A9VbbaWRUR0gZyO1M7jJIFlKk56UjPdNmxrd2BRZmEBr9wylt_FxPfoMbs3t6YZyY2vToTuhS9tbzf-ELFyYHPTJxRQ7vcpy427YK17z3hxJHnQuT0aNlNtJqInE"
+    },
+    {
+      "name": "孝感生活",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*8d45d5ef1a586f2cc07aea33f27dcafc.jpg",
+      "url": "https://31176-live.hlsplay.aodianyun.com/tv_radio_31176/tv_channel_3683.m3u8?auth_key=3368833511-0-0-e5a071c942c8a2b4247a08569e0584ba&extra_key=9-iHjLWOWOCgPQbSb5Z2-fEtor0DBejR5SIP_qPC18-yloSmqWHdiMb6btNjQ-MBAwp2dxm5Y5VWKDQx3LcTYw2l8ub8vkHlVOBp8pyilm6r7cb9b9FG4Xk2xDCEpQqFO6cHXUMzvB1qYA_nPWvCm5ZlKK7mMTzqW0xuMs1IyfM",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://31176-live.hlsplay.aodianyun.com/tv_radio_31176/tv_channel_3683.m3u8?auth_key=3368833511-0-0-e5a071c942c8a2b4247a08569e0584ba&extra_key=9-iHjLWOWOCgPQbSb5Z2-fEtor0DBejR5SIP_qPC18-yloSmqWHdiMb6btNjQ-MBAwp2dxm5Y5VWKDQx3LcTYw2l8ub8vkHlVOBp8pyilm6r7cb9b9FG4Xk2xDCEpQqFO6cHXUMzvB1qYA_nPWvCm5ZlKK7mMTzqW0xuMs1IyfM"
+    },
+    {
+      "name": "孝感新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*7eb337bc8b3ebb449712fb31a945377b.jpg",
+      "url": "https://31176-live.hlsplay.aodianyun.com/lms_31176/tv_channel_64.m3u8?auth_key=3368833476-0-0-a2352eafd864983abbfcc43b5f718703&extra_key=xZGBuyU_BXzBldgqatf-hgUnD3UNs2YrgwOuUZs1PL7EueCQ6XUAz3bPuJYzxAwwnLwpw714Zcism8ET38mn91OwKUTwy9h9OrGYzZbXpOOsx5UuPi5mZvmUjMIJ4utbUe-rgInp51W8-FVedcC_MwrrMbmMq-f-ADw4R8kS5DE",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://31176-live.hlsplay.aodianyun.com/lms_31176/tv_channel_64.m3u8?auth_key=3368833476-0-0-a2352eafd864983abbfcc43b5f718703&extra_key=xZGBuyU_BXzBldgqatf-hgUnD3UNs2YrgwOuUZs1PL7EueCQ6XUAz3bPuJYzxAwwnLwpw714Zcism8ET38mn91OwKUTwy9h9OrGYzZbXpOOsx5UuPi5mZvmUjMIJ4utbUe-rgInp51W8-FVedcC_MwrrMbmMq-f-ADw4R8kS5DE"
+    },
+    {
+      "name": "新余市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*47594497c3d3a0770328b51522c730aa.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_xinyu.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "兴安盟台新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/615*615*899d7cb6e9ae0697c9bdfc02b5929ee0.jpg",
+      "url": "http://play1-qk.nmtv.cn/live/1735546886977046.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://play1-qk.nmtv.cn/live/1735546886977046.m3u8"
+    },
+    {
+      "name": "宣城综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/108*108*7f13f8f21de2265bfdf66f8fd363d182.jpg",
+      "url": "https://live.ahcartv.dev.geek-zoo.cn/live/xctv.m3u8?txSecret=f4e8522e5438381bd1674c92bf369298&txTime=6B35F8C0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "延边卫视",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/445*440*6b8d678d90d8c5798297abffa9268452.png",
+      "url": "https://srs.iyb983.cn/video/CYS/index.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://srs.iyb983.cn/video/CYS/index.m3u8"
+    },
+    {
+      "name": "阳江综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/100*100*95411deb9a13e65fb0613ee00902f626.jpg",
+      "url": "https://yangjiang-live2.itouchtv.cn/tv/yjzh.m3u8?auth_key=1792723300-0-0-d9816e4d3fe9b1d9da2ff0cb93dc703f",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "宜昌旅游生活",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*b6b6d07e665b56462ea228c173fe309b.jpg",
+      "url": "https://liveplay.ycrmt.cn/sxgd/lysh.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://liveplay.ycrmt.cn/sxgd/lysh.m3u8"
+    },
+    {
+      "name": "宜昌新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/6000*6000*f06dd934fc5f23c2291cd734e0334764.jpg",
+      "url": "https://liveplay.ycrmt.cn/sxgd/zhpd.m3u8",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://liveplay.ycrmt.cn/sxgd/zhpd.m3u8"
+    },
+    {
+      "name": "宜春市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/128*128*f0b1b3bb766c5e753eae375bcc54e697.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_yichun.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "鹰潭市广播电视台",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/600*600*4190d3879c8885b9ef89a9a5a3012ba6.jpg",
+      "url": "https://play-live-hls.jxtvcn.com.cn/live-city/tv_yingtan.m3u8?uid=0&time=1797003748&sign=e59b6113a87e0f2bcbbc487b85bf37e2",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "玉溪新闻综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*352faa9d0b7c3675bc647e6defa408a0.png",
+      "url": "https://hwapi.yntv.net/r5fc3f/4kzlat_hd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "湛江新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/166*166*a1bcf8a919271bb4a5339ebba5fd43ff.jpg",
+      "url": "https://gbtv-hls-wjq.zjwtv.com/zjtv/zhpd.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "长春综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/494*494*9aeab75868da514030759f39555b3389.png",
+      "url": "http://stream2.jlntv.cn/jlcc/sd/live.m3u8?_upt=62fc42641745340902",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "http://stream2.jlntv.cn/jlcc/sd/live.m3u8?_upt=62fc42641745340902"
+    },
+    {
+      "name": "长沙文旅",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*0fe9a7f66f67feeeb344ee1e21908e16.jpg",
+      "url": "https://35848-live.hlsplay.aodianyun.com/tv_radio_35848/tv_channel_3830.m3u8?auth_key=1827562193-0-0-5f84487c9b0ee9dadc58dd27c9c110ce&extra_key=6Bvehay02VjVUAe5OxqRUCrgjQILhBx-5L0hloNUNvNvD82Rxm9YD86UdE3RCAnu5dqYoXSz4K-qO-SmV7lG4tH2cw0yOncEzGI2n3ow6ZsOFw-krgf5Dbtn2JNQiuihZaZsDu4jdq2XiOGud1NpM9OUGHLFtjbNkOjwAZ0Bpng",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://35848-live.hlsplay.aodianyun.com/tv_radio_35848/tv_channel_3830.m3u8?auth_key=1827562193-0-0-5f84487c9b0ee9dadc58dd27c9c110ce&extra_key=6Bvehay02VjVUAe5OxqRUCrgjQILhBx-5L0hloNUNvNvD82Rxm9YD86UdE3RCAnu5dqYoXSz4K-qO-SmV7lG4tH2cw0yOncEzGI2n3ow6ZsOFw-krgf5Dbtn2JNQiuihZaZsDu4jdq2XiOGud1NpM9OUGHLFtjbNkOjwAZ0Bpng"
+    },
+    {
+      "name": "长沙新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*c7d85b1bb02922a06765a712c2523e5a.jpg",
+      "url": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_346.m3u8?auth_key=1827562249-0-0-3d20ddee1ec840d7460ac6e3a9cb32e2&extra_key=fOKBT4wd6Ly9yyWc2DnUZK9Ki3jOG8lMk2JyW3IB3Vw2Qz0n2GmuEDSAwOXwT1MQep7g8bjXc48HDDQRGQYbrCBTwhc3JvN3RvVVvNll6R0V0XR8XapWcdErfz_T8Oen711krdRrOjqh-TsA5tzmoGXmgSo1mGkqM6UUtZsAilo",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_346.m3u8?auth_key=1827562249-0-0-3d20ddee1ec840d7460ac6e3a9cb32e2&extra_key=fOKBT4wd6Ly9yyWc2DnUZK9Ki3jOG8lMk2JyW3IB3Vw2Qz0n2GmuEDSAwOXwT1MQep7g8bjXc48HDDQRGQYbrCBTwhc3JvN3RvVVvNll6R0V0XR8XapWcdErfz_T8Oen711krdRrOjqh-TsA5tzmoGXmgSo1mGkqM6UUtZsAilo"
+    },
+    {
+      "name": "长沙移动电视",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*c14060ecf8ef5d5f3b3ecba1e7fb257a.jpg",
+      "url": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_356.m3u8?auth_key=1827562216-0-0-9f677e25bb81772bb2a03a6131bb75c2&extra_key=G_VcVY1pWkoRTaHq0duvQ0rQKmSAK1qIUqq8nZtTEaJxhVdix-FmzP_cDVb2dnPxkwScECaFuD3AZ-1SS6mcA78u0laXoaSfWuz20wVeSjmyA_pHJrV_8xoKwjEf4nL5sxNl3GSbVi8bo6jbk_Kv2MzpWyoSCdJvtu1W9RQxLws",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_356.m3u8?auth_key=1827562216-0-0-9f677e25bb81772bb2a03a6131bb75c2&extra_key=G_VcVY1pWkoRTaHq0duvQ0rQKmSAK1qIUqq8nZtTEaJxhVdix-FmzP_cDVb2dnPxkwScECaFuD3AZ-1SS6mcA78u0laXoaSfWuz20wVeSjmyA_pHJrV_8xoKwjEf4nL5sxNl3GSbVi8bo6jbk_Kv2MzpWyoSCdJvtu1W9RQxLws"
+    },
+    {
+      "name": "长沙政法",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*10aa2a219f8056ee70a29a7ba5ebedb0.jpg",
+      "url": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_348.m3u8?auth_key=1827562234-0-0-3a3362dd1bca568e5559d54214246b2d&extra_key=L5knV2eac1t9qWpBm7xrAnivXAkS6PPtFET3cVPD1uJ9CNJVagjyqkbvFCi261BeJL1hcFhLqBQSMyYb6-cXhEUTjcnI21o0QsWJpQeCib2FBvBy8ArTooN5Pn5uwsYRXNN8MmQtxmjGfTQI24x69QMi3zE3YhoxAOaz5nWy8GA",
+      "form": "direct",
+      "inM3u8": true,
+      "exportedUrl": "https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_348.m3u8?auth_key=1827562234-0-0-3a3362dd1bca568e5559d54214246b2d&extra_key=L5knV2eac1t9qWpBm7xrAnivXAkS6PPtFET3cVPD1uJ9CNJVagjyqkbvFCi261BeJL1hcFhLqBQSMyYb6-cXhEUTjcnI21o0QsWJpQeCib2FBvBy8ArTooN5Pn5uwsYRXNN8MmQtxmjGfTQI24x69QMi3zE3YhoxAOaz5nWy8GA"
+    },
+    {
+      "name": "昭通综合频道",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/1114*626*4cfc241b8285c5fe535eab657cb0af64.png",
+      "url": "https://hwapi.yntv.net/ew265l/5fkqnm.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "浙江国际",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*e2af7f7be398bf51a7ad877b6af8a1ff.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792059683719054?auth_key=1886667684-6bebe556fb6245eeb08862e05abed32d-0-69820bc48e534f31474841aebbc09102",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "浙江少儿",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/2852*2852*6d45be5cceed73a1b3afd61438705380.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792055184232041?auth_key=1886663369-8067bfcb3c684fe98dc7e8ab4b018582-0-3adb461e15e39f56e7a75b9b7f80377d",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "之江记录",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/444*444*86a10259352c53558448948171e4037a.png",
+      "url": "rtmp://splay-qukan.cztv.com/live/1792059569549053?auth_key=1886667570-0a0495d59acc4c91b40c880e197d70a3-0-c404a473fc7679b6d4ec8c9a12d32de0",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "中山综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/91*101*2da441bdb17c8b70c716a61f4633ea98.jpg",
+      "url": "https://v.zsbtv.com.cn/lsdream/qTl38me/1000/live.m3u8",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "珠海新闻综合",
+      "board": "地面频道",
+      "code": "",
+      "logo": "https://api.chinaaudiovisual.cn/storage/919*795*36a8f27d932b92bfe49202347b358ba6.jpg",
+      "url": "https://publive.zhrct.com/zhtv1/zhtv1.m3u8?auth_key=1846377627-0-0-0299971d8df328389d66143f799797aa",
+      "form": "direct",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "山东教育卫视",
+      "board": "教育台",
+      "code": "99087",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*30af7ddd2a2c0a7c85cbfc261071b6b3.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=99087",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CETV-1",
+      "board": "教育台",
+      "code": "42634",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*4addd6fa9ca82de6803aeabec68e7dfa.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=42634",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "安徽卫视",
+      "board": "卫视频道",
+      "code": "77635",
+      "logo": "https://api.chinaaudiovisual.cn/storage/179*173*7e99564477d9426c145bd3e6b48fc616.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=77635",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "兵团卫视",
+      "board": "卫视频道",
+      "code": "60031",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*d624b4e3731f93214e48bd740dc2383e.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60031",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "重庆卫视",
+      "board": "卫视频道",
+      "code": "77637",
+      "logo": "https://api.chinaaudiovisual.cn/storage/900*900*d783bdd2433659c6bf9be26c8993a4c6.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=77637",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "东南卫视",
+      "board": "卫视频道",
+      "code": "18375",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*ac02c5c7b7b42c26f50e85befa2a2afe.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=18375",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "甘肃卫视",
+      "board": "卫视频道",
+      "code": "60001",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*a1fea72f0bbb9258dda591929cbe6cd5.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60001",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "广西卫视",
+      "board": "卫视频道",
+      "code": "35230",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*7c8c67d1d8b5b92d29b4eb5a1e114233.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=35230",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "贵州卫视",
+      "board": "卫视频道",
+      "code": "81916",
+      "logo": "https://api.chinaaudiovisual.cn/storage/248*235*6f2f3e1d491c54b0a9f5f5cd1d5c55d9.png",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=81916",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "海南卫视",
+      "board": "卫视频道",
+      "code": "32103",
+      "logo": "https://api.chinaaudiovisual.cn/storage/145*155*c9baa7a2dd5b8f84763175eecd954961.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=32103",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "河北卫视",
+      "board": "卫视频道",
+      "code": "20738",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*a577413589667a4c846e7409da5d991f.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=20738",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "河南卫视",
+      "board": "卫视频道",
+      "code": "18439",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*ed44efa9f918deeaa39cb181f5363bec.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=18439",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "黑龙江卫视",
+      "board": "卫视频道",
+      "code": "92429",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*0e677a8a69f6937014abb1cf6f580b9f.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92429",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "湖北卫视",
+      "board": "卫视频道",
+      "code": "92427",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*b0d6d55f931e1bed5316418797f50271.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92427",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "吉林卫视",
+      "board": "卫视频道",
+      "code": "32104",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*97d76aa6bd5aa79f1394436c71c8ba43.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=32104",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "江西卫视",
+      "board": "卫视频道",
+      "code": "47542",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*ab58cfe6479dcea6b1d3778c94d0a569.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=47542?uid=0&time=1797003725&sign=9c318b279531a42a41dacb2161fee7cd",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "金鹰卡通",
+      "board": "卫视频道",
+      "code": "98915",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*0b3a18237c2c41ea1ff95f45c29dfa35.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=98915",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "辽宁卫视",
+      "board": "卫视频道",
+      "code": "77636",
+      "logo": "https://api.chinaaudiovisual.cn/storage/739*739*400e4181e27c5ffed268b27dc2a34c20.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=77636",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "内蒙古卫视",
+      "board": "卫视频道",
+      "code": "60023",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*14e0d10ca663545f16af3352d700ef17.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60023",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "宁夏卫视",
+      "board": "卫视频道",
+      "code": "60034",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*ee5df4e323b96c00fe46564dc36bdba0.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60034",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "青海卫视",
+      "board": "卫视频道",
+      "code": "60027",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*58cfb505a3d267ee99048bd362d83635.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60027",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "三沙卫视",
+      "board": "卫视频道",
+      "code": "60013",
+      "logo": "https://api.chinaaudiovisual.cn/storage/178*178*68cbf8f71e41ecf3809d92def8b82278.jpeg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60013",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "厦门卫视",
+      "board": "卫视频道",
+      "code": "60037",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*a067fcba33fc5d4f5cfff9bf2a93b75e.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60037",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "山西卫视",
+      "board": "卫视频道",
+      "code": "60028",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*4278de589d722fb3475334bf396edb45.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60028",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "陕西卫视",
+      "board": "卫视频道",
+      "code": "9304",
+      "logo": "https://api.chinaaudiovisual.cn/storage/268*280*71fb629e651750a2c50434064d417516.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=9304",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "天津卫视",
+      "board": "卫视频道",
+      "code": "92430",
+      "logo": "https://api.chinaaudiovisual.cn/storage/268*280*73dc8e96073ce567ca26620a0ad6e8cb.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=92430",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "西藏卫视",
+      "board": "卫视频道",
+      "code": "60035",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*e715bf049232a47f7973498601ca67b7.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60035",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "新疆卫视",
+      "board": "卫视频道",
+      "code": "60030",
+      "logo": "https://api.chinaaudiovisual.cn/storage/398*398*65451fd1b504ab984322e771268d16d8.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=60030",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "云南卫视",
+      "board": "卫视频道",
+      "code": "73304",
+      "logo": "https://api.chinaaudiovisual.cn/storage/177*177*f2b31adebd09e67135fbc9894b5ae311.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=73304",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-10科教",
+      "board": "总台频道",
+      "code": "42631",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*c29ae12b9eef0bc09e68e3b6c191f569.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=42631",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-13新闻",
+      "board": "总台频道",
+      "code": "58473",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*aba3f6a9f150f4645c519b200eabc6e6.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=58473",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-17农业农村",
+      "board": "总台频道",
+      "code": "49695",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*72c6ffa2223c0f3ed7e954a066e462e6.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=49695",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-1综合",
+      "board": "总台频道",
+      "code": "27748",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*a14b38d392c2f3aa1d8e5ebc2829c30b.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27748",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-2财经",
+      "board": "总台频道",
+      "code": "42623",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*be753c6b7b850e5bd5d6b4227a234c64.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=42623",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CCTV-7国防军事",
+      "board": "总台频道",
+      "code": "42629",
+      "logo": "https://api.chinaaudiovisual.cn/storage/216*216*5cec3d41650733a39f236623bddbed3d.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=42629",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    },
+    {
+      "name": "CGTN-中国国际电视台",
+      "board": "总台频道",
+      "code": "8418",
+      "logo": "https://api.chinaaudiovisual.cn/storage/536*536*562092b95dd8e7cc69bf6f8f4616b458.jpg",
+      "url": "https://api.chinaaudiovisual.cn/storage/geHuaLive?code=8418",
+      "form": "geHuaLive",
+      "inM3u8": false,
+      "exportedUrl": ""
+    }
+  ]
+}

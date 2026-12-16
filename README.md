@@ -29,6 +29,7 @@ china-audiovisual-protocol/
 ├── src/                           核心实现（可运行代码）
 │   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）；--export 按 IPTV 规范导出直播 m3u8
 │   ├── upgrade-live-format.js     离线把已有 live.m3u8 升级为 IPTV 规范（tvg-*/请求头注释，秒级）
+│   ├── live-channel-registry.js   完整频道注册表 + 缺失诊断 + 可选补回（out/live-channels.json，见 docs/13）
 │   ├── cn_sign.py                 sign 生成工具（Python / pycryptodome）
 │   ├── cnav_probe.py              API 探针 + 游客 token 自助申请
 │   ├── cnav_token.py              token 缓存与管理
@@ -194,6 +195,7 @@ china-audiovisual-protocol/
 10. **[10 · 直播现取 403 根因与 UA 真相](docs/10-直播现取403根因与UA真相.md)** —— 三层根因（WAF/IP 拦截 + 过期快照 + CDN UA 黑名单）+ 结构化诊断 + proxyHeaders 注入白名单 UA 规范。
 11. **[11 · 多清晰度流说明](docs/11-多清晰度流说明.md)** —— 直播单码率（无多档）+ 点播 LD/SD/HD 全档返回（HD 在前）+ 采集/注入流程。
 12. **[12 · 直播 M3U8 规范与 Action 定时触发](docs/12-直播M3U8规范与Action定时触发.md)** —— IPTV m3u8（x-tvg-url/tvg-id/tvg-logo/group-title）+ 请求头注释 + GitHub schedule 延迟/丢弃根因与多点错峰/外部 cron 兜底。
+13. **[13 · 直播频道缺失、负更新与定时触发排查](docs/13-直播频道缺失负更新与定时触发排查.md)** —— 45 个 geHuaLive 频道（含 CCTV）被静默丢弃的根因链、频道单调衰减、近期负更新清单、schedule 官方文档口径与实际触发间隔证据。
 
 ---
 
