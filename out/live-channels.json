@@ -2,7 +2,7 @@
   "meta": {
     "source": "探针 api 阶段 addrs[kind=live]（/column/getColumnAllPager 频道列表）",
     "probe": "cnav-probe-full.json",
-    "generated": "2026-12-16T14:06:25.078Z",
+    "generated": "2026-12-16T14:08:25.066Z",
     "totalChannels": 194,
     "geHuaLiveChannels": 45,
     "directChannels": 149,
