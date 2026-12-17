@@ -11,6 +11,7 @@
 ```
 china-audiovisual-protocol/
 ├── README.md                      本文件：总览 + 快速开始 + 实测基线
+├── README-cnav-probe.md            探针机制与参数详解：curl 回显 / 采集深度 / 播放校验 / 403 分层 / 导出能力
 ├── .gitignore
 ├── docs/
 │   ├── 01-接口明细.md             所有接口：作用/URL/头/认证/参数/响应结构/curl 示例
@@ -23,7 +24,10 @@ china-audiovisual-protocol/
 │   ├── 08-Stremio-Addon-完整使用说明.md  ★四模块(catalog/search/meta/stream)权威文档：设计评估+目录分层+字段表+部署+验证
 │   ├── 09-Meta富化方案-IMDb与TMDB.md  底层原生封面兜底 + TMDB 中文补 meta + 置信度过滤
 │   ├── 10-直播现取403根因与UA真相.md  三层根因 + WAF/IP 拦截 + proxyHeaders 注入白名单 UA 规范
-│   └── 11-多清晰度流说明.md  直播单码率(无多档) + 点播 LD/SD/HD 全档返回(HD在前) + 采集/注入
+│   ├── 11-多清晰度流说明.md  直播单码率(无多档) + 点播 LD/SD/HD 全档返回(HD在前) + 采集/注入
+│   ├── 12-直播M3U8规范与Action定时触发.md  IPTV 规范 + 请求头注释 + schedule 延迟/丢弃与外部兜底
+│   ├── 13-直播频道缺失负更新与定时触发排查.md  45 个 geHuaLive 频道被静默丢弃的根因链与排查证据
+│   └── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
 ├── .github/workflows/
 │   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
@@ -86,17 +90,26 @@ china-audiovisual-protocol/
 | 只测认证链路 | `node src/cnav-probe.js --verify-only` |
 | 申请游客 token | `python3 src/cnav_probe.py visitor` |
 | 单板块冒烟 | `node src/cnav-probe.js --boards 总台频道 --limit 3` |
+| 单频道最小探针 | `node src/cnav-probe.js --boards 总台频道 --channel CCTV-1综合 -d --export-only live --export /tmp/cnav-one`（`--channel` 也接受 code，如 `27748`；须 `--limit 0`） |
 | 全量巡检 + 日志 + curl | `node src/cnav-probe.js --all --json out.json --curl-out reqs.sh` |
 | 复现 WebView 403 | `node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app` |
 | **导出可本地播放列表** | `node src/cnav-probe.js --export out` → 生成 `out/live.m3u8` + 分组的 vod 列表 |
 | **Stremio addon 自检** | `node stremio/selftest.js` |
 | **启动 Stremio addon** | `node stremio/build-catalog.js --fetch-codes && node stremio/addon.js` → Stremio 添加 `http://127.0.0.1:7000/manifest.json` |
+| **按梯度做本地测试** | 见 [docs/14](docs/14-本地测试指导说明.md)：离线自检 → 单功能(token/sign…) → 单频道单列表 → 分批 → 全量 → addon 端到端 |
 
 > 所有命令均在项目根目录执行；`docs/03-curl验证示例.md` 里的 Python 命令假定 cwd 为项目根（`src/` 相对路径）。
 
 ### 本地播放列表导出（`--export <dir>`）
 
-巡检结束后，把地址写成标准 m3u8 播放列表，VLC / mpv / PotPlayer / IPTVChecker 直接打开即可本地播放测试：
+巡检结束后，把地址写成标准 m3u8 播放列表，VLC / mpv / PotPlayer / IPTVChecker 直接打开即可本地播放测试。默认一次写 6 个文件；用 `--export-only live|vod` 可**只导出直播或只导出点播**（`说明.txt` 会标注导出范围）：
+
+```bash
+node src/cnav-probe.js --boards 总台频道,卫视频道 --export-only live --export /tmp/cnav-live
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
+```
+
+> 该参数只控制写哪些文件，不改变采集/播放校验范围；点播来自采集阶段记录，可配 `--no-play` 跳过全部拉流，直播必须保留播放校验（只从实测可播的记录取地址）。测试导出一律写 `/tmp`，不要覆盖 `out/`。
 
 <!-- STATUS:START — 由 .github/workflows/update-playlists.yml 每次导出后自动更新，请勿手动改本区块 -->
 ### 📊 当前产物状态（自动生成）
@@ -196,6 +209,8 @@ china-audiovisual-protocol/
 11. **[11 · 多清晰度流说明](docs/11-多清晰度流说明.md)** —— 直播单码率（无多档）+ 点播 LD/SD/HD 全档返回（HD 在前）+ 采集/注入流程。
 12. **[12 · 直播 M3U8 规范与 Action 定时触发](docs/12-直播M3U8规范与Action定时触发.md)** —— IPTV m3u8（x-tvg-url/tvg-id/tvg-logo/group-title）+ 请求头注释 + GitHub schedule 延迟/丢弃根因与多点错峰/外部 cron 兜底。
 13. **[13 · 直播频道缺失、负更新与定时触发排查](docs/13-直播频道缺失负更新与定时触发排查.md)** —— 45 个 geHuaLive 频道（含 CCTV）被静默丢弃的根因链、频道单调衰减、近期负更新清单、schedule 官方文档口径与实际触发间隔证据。
+14. **[14 · 本地测试指导说明](docs/14-本地测试指导说明.md)** —— ★从零网络自检到 20 分钟全量的六层测试梯度：全量 / 分批部分 / 单频道单列表 / 单功能分步（token、sign、现签、现取、UA）/ addon 端到端，含请求量估算、产物验收与 403 三层判读矩阵。
+15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 三层根因、认证时效、`--export` / `--export-only` 六产物与 IPTV 规范、定时刷新现状。
 
 ---
 
