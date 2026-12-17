@@ -24,24 +24,45 @@
  *   --brief           单行摘要 + CURL 行（curl 依然一条不少）
  *   --quiet           只打错误与汇总
  *
- * 用法
- *   node cnav-probe.js --all --json out.json                # 全量巡检 + 完整审计日志
- *   node cnav-probe.js --boards 纪录片,体育 --limit 10 -d
- *   node cnav-probe.js --verify-only                        # 只做认证链路自检
- *   node cnav-probe.js --all --no-play --brief              # 只跑接口，输出精简
+ * 用法（均在项目根目录执行；完整参数见 `--help`、README-cnav-probe.md、docs/14）
+ *   --全量 / 分批 / 单频道--
+ *   node src/cnav-probe.js --all --json out.json --curl-out reqs.sh  # 全量巡检 + 完整审计
+ *   node src/cnav-probe.js --boards 纪录片,体育 --limit 10 -d      # 只跑指定板块 + 深度日志
+ *   node src/cnav-probe.js --boards 总台频道 --channel CCTV-1综合  # 单频道最小集（名称或 code）
+ *   --单功能自检--
+ *   node src/cnav-probe.js --verify-only                          # 只做认证链路自检
+ *   node src/cnav-probe.js --selftest                            # 离线签名自检（零网络）
+ *   --采集 / 日志--
+ *   node src/cnav-probe.js --all --no-play --brief               # 只跑接口，输出精简
+ *   node src/cnav-probe.js --play-ua app --boards 总台频道        # 复现真实 WebView 的 403
+ *   --导出（测试一律写 /tmp，勿覆盖 out/）--
+ *   node src/cnav-probe.js --export out --quiet                   # 与 Actions 一致，默认 6 产物
+ *   node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod    # 只导点播，跳过拉流
+ *   node src/cnav-probe.js --boards 总台频道,卫视频道 --export-only live --export /tmp/live
+ *
+ * 参数速查（详见 --help）
+ *   --channel <名称|code>        精确指定单频道，仅直播域，须 --limit 0（精确优先/子串回退）
+ *   --export-only <all|live|vod> 只写一类产物，不改变采集与播放校验范围
+ *   --no-play / --live-sample <n> / --play-ua <preset> / --boards <name,...>
+ *   CNAV_EPG_URL / CNAV_PLAYER_UA  覆盖导出头部的 EPG 与 UA（--help 与 README-cnav-probe.md §8.1）
  *
  * 逆向结论（2026-12-11 实测）
  *   sign  = Base64(AES-256-ECB/PKCS7(key, {"params":"<key 升序 query>","time":<ms 数字>,"url":"https:\/\/…"}))
- *   token = POST /web/user/getVisitor 下发的 32B 随机串，作为 token= 参数参与签名
- *   直播   = /storage/geHuaLive?code=<频道号>   头 sign={"time","file":"geHuaLive"}
- *   镜像   = /storage/video/<videoId>.mp4       头 sign={"time","file":"<videoId>.mp4"}
- *   点播   = vod.chinaaudiovisual.cn/…-ld.mp4   ?sign={"time","ip","vodFile":"<末段>"}
+ *   token = POST /web/user/getVisitor 下发的 44 字符 Base64（解码 32B 随机串），作为 token= 参与签名
+ *   直播   = /storage/geHuaLive?code=<频道号>   头 sign={"time":"<ms 字符串>","file":"geHuaLive"}
+ *   镜像   = /storage/video/<videoId>.mp4       头 sign 同上（time 为字符串，与接口 sign 的数字不同）
+ *   点播   = vod.chinaaudiovisual.cn/…-ld.mp4   ?sign={"time":"<ms 字符串>","ip":"","vodFile":"<末段>"}
+ *   CDN 认证三套：auth_key=<签发时刻>-…（gehua，首字段 +2h 到期，不是到期时刻）、
+ *                 txSecret&txTime（腾讯云 CSS，txTime 为 hex 到期秒）、sign=<AES>（自家）
  *
  * 直播 403 的根因（2026-12-11 修正）
  *   geHuaLive 返回的 m3u8 里，分片路径本身带逗号：ipcdn,CCTV1SD_1200K/299/499/857.ts
  *   早期版本用 /^[^,]+,/ 去「剥标签」，把 ipcdn, 当成标签剥掉 → 分片必 403。
  *   正确做法：按 m3u8 原文拼接（resolveHlsUri 只剥「逗号 + http(s)://」形态的前缀）；
  *   分片认证靠 URL 里的 auth_key，不需要 sign 请求头，也不需要再拼 sign。
+ *   另两类 403 别混为一谈：①API/WAF 按路径 + 出口 IP 拦 geHuaLive 现取（云机房/海外 IP 常见）；
+ *   ②gehua CDN Tengine 的 UA「子串黑名单」（含 mozilla/chrome/lavf/go-http-client/tivimate 即拒）。
+ *   三层判读见 docs/10、docs/13；单 code 诊断用 stremio/diagnose-live.js <code>。
  */
 
 const crypto = require('crypto');
@@ -2352,10 +2373,22 @@ function parseArgs(argv) {
 }
 
 /**
- * ── 播放列表导出（--export <dir>）────────────────────────────────
- * 把本轮巡检的地址导成两个 m3u8，供 VLC / mpv / PotPlayer 本地直接打开：
- *   <dir>/live.m3u8   直播频道：每个频道导出「完整 m3u8 直链」（跟随 302 后的最终地址）
- *   <dir>/vod.m3u8    影视点播：全量 vod 直链（?sign= 内嵌，可播）；镜像需 header sign 单独列
+ * ── 播放列表导出（--export <dir> / --export-only <all|live|vod>）──────────
+ * 把本轮巡检的地址导成 IPTV 规范 m3u8（默认 6 个产物），供 VLC / mpv / PotPlayer /
+ * IPTVChecker 本地直接打开：
+ *   <dir>/live.m3u8        直播：完整 m3u8 直链（跟随 302 后的最终地址）+ IPTV 规范头部
+ *                          （#EXTM3U x-tvg-url / #EXTGRP / #EXTVLCOPT:http-user-agent /
+ *                            #EXTINF 的 tvg-id/tvg-name/tvg-logo/group-title）
+ *   <dir>/vod.m3u8         影视全量 vod 直链（?sign= 内嵌）+ #EXTGRP 分组；镜像亦在其中
+ *   <dir>/vod-tv.m3u8      电视剧子集       <dir>/vod-movie.m3u8  电影/栏目子集
+ *   <dir>/groups.txt       分组清单          <dir>/说明.txt  生成/预计失效/UA 要求/403 排查
+ *
+ * --export-only live 只写 live.m3u8 + 说明.txt；vod 只写 4 个 VOD 侧文件 + 说明.txt；
+ * all（默认）写全部 6 个。说明.txt 按范围裁剪内容并带上重新生成命令。
+ * 该参数只控制「写哪些文件」，不改变采集与播放校验范围（由 --boards/--limit/--no-play 决定）。
+ * 直播只从本次实测可播（play.ok=true）的记录取地址，且不与历史合并；VOD 来自采集阶段
+ *   api 记录的 addrs[]，故 --all --no-play --export-only vod 可跳过全部拉流、最快且完整。
+ * EPG / UA 可用环境变量 CNAV_EPG_URL / CNAV_PLAYER_UA 覆盖。
  *
  * 直播为什么用完整 m3u8 而不是其中的某个 ts 分片：
  *   storage/geHuaLive 带 sign 头请求会 302 跳到 CDN 完整 m3u8（audiovisual.vsd.gehua.net.cn/…/CCTV1HD_1200.m3u8?…auth_key=…）。
@@ -2694,7 +2727,7 @@ function usage() {
   console.log(`
 ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bold)}
 
-  node cnav-probe.js [选项]
+  node src/cnav-probe.js [选项]      ← 均在项目根目录执行
 
 默认范围（UI 路径 · 只测重点内容）
   直播  首页 › 电视台 › 总台频道 / 超高清频道 / 卫视频道 / 地面频道 / 教育台
@@ -2707,7 +2740,7 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
 采集深度（默认全量）
   --limit <n>          每板块最多取 n 条，0=不限（默认 0）
   --max-pages <n>      每板块最多翻 n 页，0=不限（默认 0，每页 18 条）
-  --channel <n|c>       只测指定直播频道：频道名（子串，大小写不敏感）或 code，逗号分隔可多个；
+  --channel <n|c>       只测指定直播频道：频道名（精确优先/子串回退，大小写不敏感）或 code，逗号分隔可多个；
                        仅作用于直播域（VOD 不受影响）。在采集完成后过滤，须配 --limit 0（默认）；
                        用 --boards 缩小板块可少发列表请求。名称容错去空格/连字符/「综合·高清·4K」；
                        优先「精确匹配」，无精确命中才子串回退（防止 CCTV-1 误带出 CCTV-10/13/17）
@@ -2732,6 +2765,7 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
   --retries <n>        接口重试次数，默认 3
   --timeout <ms>       单请求超时，默认 20000
   --no-play            只跑接口与列表，不做播放校验
+  --section <1,2,3>    栏目树 section 集合（默认 1,2,3），缩小可省栏目树请求
 
 日志
   默认                 审计模式：每请求一个 ┏━/┃/┗━ 块
@@ -2772,13 +2806,19 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
                  ⑦HLS 拉流 ⑧直连 mp4/镜像 ⑨地址变体探测
 
 示例
-  node cnav-probe.js --json out.json --curl-out reqs.sh     # 默认矩阵 + 全量列表
-  node cnav-probe.js --all -d 2>&1 | tee run.log            # 全栏目 + 深度日志
-  node cnav-probe.js --play-mode full --play-limit 0        # 逐条全量校验（出准确通过率基线）
-  node cnav-probe.js --cohort 3 --cohort-retry 2            # 每类 3 个代表，失败复核 2 个
-  node cnav-probe.js --limit 6                              # 快速冒烟
-  node cnav-probe.js --boards 总台频道 --channel CCTV-1综合    # 只测单个直播频道（按名称）
-  node cnav-probe.js --boards 总台频道 --channel 27748 -d      # 只测单个直播频道（按 code）
+  node src/cnav-probe.js --json out.json --curl-out reqs.sh     # 默认矩阵 + 全量列表
+  node src/cnav-probe.js --all -d 2>&1 | tee run.log            # 全栏目 + 深度日志
+  node src/cnav-probe.js --play-mode full --play-limit 0        # 逐条全量校验（出准确通过率基线）
+  node src/cnav-probe.js --cohort 3 --cohort-retry 2            # 每类 3 个代表，失败复核 2 个
+  node src/cnav-probe.js --limit 6                              # 快速冒烟
+  node src/cnav-probe.js --verify-only                           # 只做认证链路自检
+  node src/cnav-probe.js --boards 总台频道 --channel CCTV-1综合   # 只测单个直播频道（按名称）
+  node src/cnav-probe.js --boards 总台频道 --channel 27748 -d    # 只测单个直播频道（按 code）
+  node src/cnav-probe.js --export out --quiet                    # 与 Actions 一致（默认矩阵，6 产物）
+  node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod   # 只导点播，跳过全部拉流
+  node src/cnav-probe.js --boards 总台频道 --channel CCTV-1综合 --export-only live --export /tmp/one
+
+  CNAV_EPG_URL / CNAV_PLAYER_UA 可覆盖导出头部的 EPG 与 UA；测试导出一律写 /tmp，勿覆盖 out/。
 `);
 }
 
