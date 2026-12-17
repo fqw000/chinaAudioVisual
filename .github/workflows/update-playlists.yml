@@ -1,7 +1,8 @@
 name: 定时刷新播放列表 (out/)
 
-# 目的：token / sign / auth_key 都有时效（直播 auth_key 通常几十分钟，vod sign 数小时），
+# 目的：CDN 鉴权参数有时效（腾讯云 CSS txTime 签发 +1h、gehua auth_key 约 2h），
 # 定时重跑巡检并覆盖 out/，保证列表里的认证信息始终是新鲜的，测试时不会因为过期而 403。
+# 注：VOD ?sign= 实测不校验时效（无有效期）；有效期的分类实测见 docs/15。
 
 on:
   schedule:

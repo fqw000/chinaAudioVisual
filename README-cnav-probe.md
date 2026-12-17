@@ -7,7 +7,7 @@
 - 结尾给出**网络请求总账**：一共发了多少次、都是干什么的、2xx 与非 2xx、流量；
 - `--export <dir>` 把地址导成 IPTV 规范的 m3u8 播放列表（6 个产物，见 §8.1）。
 
-> **文档状态**：本文主体写于 2026-12-11，2026-12-17 已按**仓库最新文件**逐条复核并更新：依据 `src/cnav-probe.js`（含新增 `--export-only` / `--channel`）、`src/upgrade-live-format.js`、`src/live-channel-registry.js`、`stremio/lib/cnav-core.js`、`.github/workflows/update-playlists.yml`、`docs/01`~`14`、`out/` 现状。修正了 UA 结论、命令路径、认证时效与 403 分层，补齐导出能力、产物限制与定时刷新现状。**§10 的实测基线是历史快照，不代表当前状态**；当前条数以 `out/说明.txt`、README 状态表为准，频道缺失见 `docs/13`。
+> **文档状态**：本文主体写于 2026-12-11，2026-12-17 已按**仓库最新文件**逐条复核并更新：依据 `src/cnav-probe.js`（含新增 `--export-only` / `--channel`）、`src/upgrade-live-format.js`、`src/live-channel-registry.js`、`stremio/lib/cnav-core.js`、`.github/workflows/update-playlists.yml`、`docs/01`~`15`、`out/` 现状（有效期口径以 `docs/15` 为准）。修正了 UA 结论、命令路径、认证时效与 403 分层，补齐导出能力、产物限制与定时刷新现状。**§10 的实测基线是历史快照，不代表当前状态**；当前条数以 `out/说明.txt`、README 状态表为准，频道缺失见 `docs/13`。
 > 全部命令均在**项目根目录**执行。按梯度做本地测试请优先看 **docs/14-本地测试指导说明.md**（离线自检 → 单功能 → 单频道/单列表 → 分批 → 全量 → addon 端到端），本文是探针本身的机制说明。
 
 ---
@@ -316,7 +316,7 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 | 层 | 现象 | 根因 | 处置 |
 | -- | -- | -- | -- |
 | ① API/WAF | `/storage/geHuaLive` 403，但**同域** `getVisitor` 200 | API/WAF 按「路径 + 出口 IP」策略拦截；云机房（腾讯云/阿里云）与海外 IP 常被拒 | 换大陆家宽/移动原生 IP 跑 `--export`；与播放器 UA 无关 |
-| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | `auth_key` 过签发 +2h，或 VOD `sign` 过约 6h | 重跑 `--export`；或用 addon 现签现取 |
+| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key` 约 +2h / 腾讯云 `txTime` 签发 +1h；**VOD 无时效**（别套 6h） | 重跑 `--export`；或用 addon 现签现取；分类实测见 `docs/15` |
 | ③ CDN UA | 403 错误页含 `denied by UA ACL = blacklist` | 见 §5.3 子串黑名单 | 换 `--play-ua vlc` / 播放器配 UA / 读 `#EXTVLCOPT:http-user-agent` |
 
 一键诊断（三层一次跑完，零外部依赖）：
@@ -390,9 +390,9 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | -- | -- | -- |
 | token | 长期；缓存 7 天（`~/.cnav_token.json`，0600） | 运行期复用，不签号（`getVisitor` 按出口 IP 限流） |
 | API `sign` / `signFile` | 每请求现签；无时间窗，旧 sign 可重放 | 纯 AES 计算，零网络 |
-| gehua `auth_key` | 首字段是**签发时刻**，实测有效期 ≈ **+2h** | 别把首字段当到期时刻（旧标注曾早 2 小时，遇 403 为准） |
-| 腾讯云 `txTime` | 十六进制**到期时刻** | 勿套 +2h |
-| VOD `sign` | AES 密文看不到 time，按生成 +6h 保守估计 | Stremio addon 点播时现签，根治过期 |
+| gehua `auth_key` | 首字段 =**请求时刻 +1800s**（2026-12-17 复测），量级 ≈ +2h；每次现取新签 | 别把首字段当到期时刻（遇 403 为准）；详见 `docs/15 §3.3` |
+| 腾讯云 `txTime` | 十六进制**到期时刻**，实测 = 签发 +1h | 勿套 +2h；每次 API 响应现签 |
+| VOD `sign` | **实测不校验 `time`，无有效期**；文件头 +6h 只是保守标注 | addon 点播时现签；静态地址 3 天后仍 206（`docs/15 §3.1`） |
 
 `✘ 不可签发` 且响应是 `HTTP 200 / code:0 / success:false / data="错误"` → **按出口 IP 计数建号、触发限流**，不是 sign 错。处置：换 4G/Wi-Fi、`--token` 指定、或 `--token-from-har`。
 
@@ -502,7 +502,7 @@ token  = POST /web/user/getVisitor 下发的 Base64 串（44 字符，解码 32B
 - `getVisitor` 失败响应是 `{"code":0,"data":"错误","success":false}` —— `code:0` 但 `success:false`，只看 `code` 会误判成功。
 - 限流按出口 IP 计数建号；`sign` 无时间窗，旧 sign 可重放。
 - CDN 认证三套并存：`auth_key=<ts>-<rand>-<uid>-<md5>`（阿里/网宿系）、`txSecret&txTime`（腾讯云，`txTime` 是 hex 秒）、`sign=<AES>`（自家）。脚本会解码到期时间并标注「剩 N 分钟 / 已过期」。
-  **口径修正**：gehua `auth_key` 的首字段是**签发时刻**、实测有效期 ≈ **+2 小时**，不是到期时刻（旧版本直接标成失效时刻，早约 2 小时）；腾讯云 `txTime` 才是到期时刻。`stremio/lib/cnav-core.js` 的 `expiryOf()` 已按两套语义分别解析。见 `docs/06`、`docs/12`。
+  **口径修正**：gehua `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h。`stremio/lib/cnav-core.js` 的 `expiryOf()` 按两套语义分别解析。VOD `?sign=` 实测不校验时效。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
 
 ---
 

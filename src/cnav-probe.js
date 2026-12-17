@@ -536,7 +536,7 @@ const ttlNote = (sec) => {
  *   txSecret=<md5>&txTime=<hex秒>      腾讯云 CSS：txTime 十六进制到期时间（标准语义，仍是到期时刻）
  *   sign=<AES>                          自家媒体防盗链（查询参数形态，如 sign=test）
  */
-const GEHUA_AUTH_TTL_SEC = 2 * 3600; // gehua auth_key 实测有效期：签发后约 2 小时
+const GEHUA_AUTH_TTL_SEC = 2 * 3600; // gehua auth_key 量级 ≈ 2h；首字段实测为「请求+1800s」，见 docs/15 §3.3
 function authOf(url) {
   let q;
   try { q = new URL(String(url)).searchParams; } catch (_) { return '无（非标准 URL）'; }
@@ -2399,7 +2399,8 @@ function parseArgs(argv) {
  *   不依赖 playback 抽样。这里直接从 addrs[] 汇总，避免只导 23 条同类抽样代表。
  *
  * 时效：auth_key / txTime / vod ?sign= 都有时间窗。文件头写明生成时间与「预计失效时间」
- *   （取所有 URL 里能解析出的最早到期时刻；无法解析的按生成时刻 + 6h 保守估计）。
+ *   （取所有 URL 里能解析出的最早到期时刻；VOD 无可解析字段时按生成 + 6h 保守提示，
+ *    但 VOD ?sign= 实测不校验时效、无有效期，见 docs/15 §3.1）。
  */
 function expiryOf(url) {
   // 返回 URL 里能解析出的到期时间戳（毫秒），解析不到返回 0
@@ -2552,7 +2553,7 @@ function exportPlaylists(ctx, dir, only = 'all') {
         note: `取本列表主流到期时刻的最早者（${sane.length}/${arr.length} 条有效；剔除 ${rejected} 条陈旧/超长异常值）` };
     }
     if (raw.length) return { ms: generated + 7 * 86400 * 1000, note: `可解析 ${raw.length} 条但均为超长时效（>7天），按 7 天标注` };
-    return { ms: generated + 6 * 3600 * 1000, note: '本列表无可解析的时效字段（sign 为 AES 密文），按生成时刻 + 6 小时保守估计' };
+    return { ms: generated + 6 * 3600 * 1000, note: 'VOD ?sign= 实测不校验 time（无有效期，见 docs/15）；此处按生成时刻 + 6 小时仅作保守提示' };
   };
   const expLive = expiryOfList(L);
   const expVod = expiryOfList([...V, ...M]);
@@ -2702,13 +2703,12 @@ function exportPlaylists(ctx, dir, only = 'all') {
       '- 用法：aptv/IPTVChecker → 设置 → User-Agent 填任一「可用 UA」即可播；vod 走阿里云 VOD 不受此限制；详见 docs/05。',
     ] : []),
     '',
-    '失效时间说明（2026-12-12 实测修正）：',
-    '- 直播 gehua 的 auth_key 首字段是【签发时刻】不是到期时刻！实测有效期约 +2 小时：',
-    '  例：key 15:25 签发→17:27 仍可播、17:33 返回 403；key 16:03 签发→17:33 仍 200。',
-    '  故本文件「预计失效时间」= 签发时刻 + 2 小时、取主流最早者（剔除陈旧/超长异常值）；',
-    '  旧版把签发时刻直接标成失效时刻，早标注约 2 小时——按旧标注以为过期其实还能播，以遇 403 为准。',
-    '- 其他源 txSecret/txTime(腾讯云CSS) 的 txTime 是十六进制【到期时刻】，语义不同，勿套用 +2h。',
-    '- 影视 vod 的 sign 是 AES 密文、URL 看不到 time，按「生成时刻 + 6 小时」保守估计，以遇 403 为准。',
+    '失效时间说明（2026-12-17 复核，完整实测见 docs/15）：',
+    '- gehua auth_key 首字段不是到期时刻（实测 = 请求时刻 +1800s），量级约 +2h，每次现取新签；以遇 403 为准。',
+    '- 腾讯云 CSS 的 txTime 是 hex【到期时刻】，实测 = 签发 +1h；「预计失效」取可解析字段里最早到期者。',
+    '- 第三方 auth_key / k&t / 无参数直链各有自己的规则，不套 gehua 口径；异常值在标注时被剔除。',
+    '- 影视 vod 的 ?sign= 实测不校验 time（-365d/+365d 现签均 206、3 天前旧地址仍 206），即无有效期；',
+    '  文件头「生成 + 6 小时」只是保守提示，不是寿命，以遇 403 为准。',
     '',
     'VLC / mpv / PotPlayer 直接打开即可。若 403：先看头部「预计失效时间」，过期则重跑 --export。',
     `重新生成： node src/cnav-probe.js <原巡检参数> --export out${only === 'all' ? '' : ` --export-only ${only}`}`,

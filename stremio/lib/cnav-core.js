@@ -155,7 +155,8 @@ function expiryOf(url) {
   return 0;
 }
 
-/** 现签 VOD 直链的保守有效期（sign 是 AES 密文看不到 time；按项目实测 6h） */
+/** 仅作 /stream 响应的 UI 提示值：VOD ?sign= 实测不校验 time 时效（无有效期），
+ *  6h 是早期保守标注，勿当作真实 TTL；详见 docs/15 §3.1 */
 const VOD_TTL_MS = 6 * 3600 * 1000;
 
 module.exports = {

@@ -27,7 +27,8 @@ china-audiovisual-protocol/
 │   ├── 11-多清晰度流说明.md  直播单码率(无多档) + 点播 LD/SD/HD 全档返回(HD在前) + 采集/注入
 │   ├── 12-直播M3U8规范与Action定时触发.md  IPTV 规范 + 请求头注释 + schedule 延迟/丢弃与外部兜底
 │   ├── 13-直播频道缺失负更新与定时触发排查.md  45 个 geHuaLive 频道被静默丢弃的根因链与排查证据
-│   └── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
+│   ├── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
+│   └── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
 ├── .github/workflows/
 │   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
@@ -38,6 +39,8 @@ china-audiovisual-protocol/
 │   ├── cnav_probe.py              API 探针 + 游客 token 自助申请
 │   ├── cnav_token.py              token 缓存与管理
 │   └── update_readme_status.py    workflow 用：更新 README 状态表
+├── tools/                         分析与验证工具
+│   └── analyze-ttl.py             离线解密 VOD sign / 解析 auth_key·txTime / 输出有效期分布（见 docs/15）
 ├── stremio/                       Stremio addon：四模块 + 点播时现签地址
 │   ├── addon.js / api/index.js / cf-worker.js   本地 / Vercel / CF Workers 三个入口
 │   ├── lib/handler.js             ★共享四模块路由(catalog/search/meta/stream)
@@ -119,7 +122,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | `out/live.m3u8` | 59 条直播 | 2026-12-17 00:27:28 | 2026-12-17 01:07:18 | ⏳ 见文件头时效，过期重导 |
 | `out/vod.m3u8` | 10090 条（含分组） | 2026-12-17 00:27:28 | 2026-12-17 06:27:28 | ⏳ 见文件头时效，过期重导 |
 
-> 直播为动态地址（auth_key 数十分钟级），影视 sign 约 6 小时；上表由 workflow 每 2 小时伴随导出刷新。测试前先看对应文件头的「预计失效时间」，403 即重跑 `--export`（或等自动更新）。
+> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；VOD `?sign=` 实测不校验时效（无有效期），文件头的 6 小时只是保守标注。上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；详见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。测试前先看文件头「预计失效时间」，403 即重跑 `--export`（或手动触发 workflow）。
 <!-- STATUS:END -->
 
 | 文件 | 内容 | URL 形态 / 分组 |
@@ -133,7 +136,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 - **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到完整 CDN m3u8 直链，脚本记下该最终直链（`masterUrl`），不会因 HLS 窗口滚动而 404。
 - **影视全量 + 分组**：从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条），用服务端原生元数据 `kind`/`group`/栏目名分组——电视剧按剧名（多集合并），电影与纪录片等按所属栏目。分组写成标准 `#EXTGRP:`，IPTVChecker 导出 CSV 的 `Group Name` 列会据此显示分组（不再是 `Unknown Group`）。
-- **文件头写明时效 + UA 验证**：`生成时间` + `预计失效时间`；`live.m3u8` 头部另写明 UA 限制、已验证可播 UA、被拒 UA 与 aptv/IPTVChecker 配置方法（测试时先看文件头）。直播 `auth_key` 可精确解析；影视 `sign` 是 AES 密文看不到 time，按「生成时刻 + 6 小时」保守估计。
+- **文件头写明时效 + UA 验证**：`生成时间` + `预计失效时间`；`live.m3u8` 头部另写明 UA 限制、已验证可播 UA、被拒 UA 与 aptv/IPTVChecker 配置方法（测试时先看文件头）。直播 `auth_key`/`txTime` 可精确解析；影视 `sign` 实测不校验时效，「生成时刻 + 6 小时」只是保守标注（6 类地址有效期分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）。
 - **自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交，避免 auth_key/sign 过期。也可在 Actions 页面手动触发。
 
 > ⚠️ **直播 UA 限制（已实证解决）**：gehua CDN 用 Tengine UA **子串黑名单**（大小写不敏感）——UA 含 `mozilla`/`chrome`/`lavf`/`go-http-client`/`tivimate` 任一子串即 403，其余放行。实测 28 个 UA：**21 可用**（aliplayer 任意变体、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe 不含 Lavf、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、空 UA…），7 被拒（浏览器、`Lavf/`、Go-http-client、TiviMate、ExoPlayer）。**用户已在 aptv 配置 UA 后成功播放**。推荐配置值（App 抓包原值，200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`，或直接填 `VLC/3.0.20`。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的 aliplayer UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
@@ -150,7 +153,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 **出口 IP 实测结论**：以荷兰阿姆斯特丹云出口（AS139341）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口可达，云端 addon 可行；CDN 直链的跨境探测失败属测试通道假象（HTTP→HTTPS 升级 / Cloudflare 源站策略），且 addon 本就不从自己出口拉流，不构成障碍。两个边界：`getVisitor` 按出口 IP 限流（故运行期不签号）、播放器需配可用 UA。若自建云出口仍被拒，可**本地部署**或改用 **nuvio provider**（现签逻辑放用户侧）。完整方法与判读见 [docs/07](docs/07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](stremio/README.md)。
 
-**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每 2 小时刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；直播主流 auth_key 约在生成后几十分钟到期，vod 按 +6h 保守估计。**当前快照见 out/ 下文件头。**
+**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每小时 11/41 分两次刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；腾讯云 CSS 4K 频道签发 +1h（生成时约剩 40 分钟）、gehua 约 2h，vod 的 +6h 只是保守标注（实测无时效，见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）。**当前快照见 out/ 下文件头。**
 
 ### 依赖
 
@@ -211,6 +214,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 13. **[13 · 直播频道缺失、负更新与定时触发排查](docs/13-直播频道缺失负更新与定时触发排查.md)** —— 45 个 geHuaLive 频道（含 CCTV）被静默丢弃的根因链、频道单调衰减、近期负更新清单、schedule 官方文档口径与实际触发间隔证据。
 14. **[14 · 本地测试指导说明](docs/14-本地测试指导说明.md)** —— ★从零网络自检到 20 分钟全量的六层测试梯度：全量 / 分批部分 / 单频道单列表 / 单功能分步（token、sign、现签、现取、UA）/ addon 端到端，含请求量估算、产物验收与 403 三层判读矩阵。
 15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 三层根因、认证时效、`--export` / `--export-only` 六产物与 IPTV 规范、定时刷新现状。
+16. **[16 · 播放地址真实有效期与刷新机制](docs/15-播放地址真实有效期与刷新机制.md)** —— ★VOD sign 无时效（3 天前旧地址仍 206）、腾讯云 CSS 签发 +1h、gehua 首字段 = 请求 +1800s、第三方直链不随更新刷新；回答「每一次更新都能重新刷新有效期吗」，附 `tools/analyze-ttl.py` 离线复核与现有标注偏差清单。
 
 ---
 
