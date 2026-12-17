@@ -67,9 +67,10 @@ const PLAYER_UA = process.env.CNAV_PLAYER_UA ||
 
 /**
  * 播放探测可用的 UA 预设。
- * 2026-12-11 实测：gehua CDN（Tengine）有 UA 黑名单——凡是 UA 以 Mozilla/5.0
- * 或 Chrome/ 开头一律 403，错误页原文 "denied by UA ACL = blacklist"；
- * curl / VLC / cnav-probe / 不带 UA 都正常。所以「脚本测通」不等于「App 能播」。
+ * 2026-12-11 起实测并修正：gehua CDN（Tengine）是 UA「子串黑名单」、大小写不敏感——
+ * UA 含 mozilla/chrome/lavf/go-http-client/tivimate 任一子串（在中间也拒）即 403，
+ * 错误页原文 "denied by UA ACL = blacklist"；curl / VLC / aliplayer / cnav-probe /
+ * 不带 UA 都正常。所以「脚本测通」不等于「App 能播」。见 docs/05、docs/10。
  */
 const PLAY_UA = {
   probe: UA,
@@ -1787,12 +1788,12 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
           LOG.line(paint('        ① 看上面 Auth 行：txTime / auth_key 是否已过期（已给出到期时刻与剩余）；', C.gray));
           LOG.line(paint('        ② 未过期仍 403 → 签名与流名不匹配 / 流已下线 / 出口 IP 白名单；', C.gray));
           LOG.line(paint('        ③ 看本块 UA对 行：probe/app 双 UA 对照。若 probe=200、app=403(UA ACL)，', C.gray));
-          LOG.line(paint('           就是 gehua CDN(Tengine) 的 UA 黑名单拒了 Mozilla/5.0 与 Chrome/ 前缀，', C.gray));
+          LOG.line(paint('           就是 gehua CDN(Tengine) 的 UA 子串黑名单拒了 mozilla/chrome/lavf 等子串，', C.gray));
           LOG.line(paint('           与 auth_key、Referer 都无关；换 --play-ua probe/curl/vlc 即可复现。', C.gray));
         } else if (failHop > 0) {
           LOG.line(paint('      403 判读：m3u8 能解析、分片被拒 → 先查路径是否被改写', C.gray));
           LOG.line(paint('        gehua CDN 分片必须是 /live/ipcdn,<频道目录>/…（逗号是路径的一部分，不能截掉）；', C.gray));
-        LOG.line(paint('        同时看 UA对 行：Tengine 用 UA ACL 黑名单拒 Mozilla/5.0 与 Chrome/ 前缀。', C.gray));
+        LOG.line(paint('        同时看 UA对 行：Tengine 的 UA ACL 是子串黑名单（mozilla/chrome/lavf…）。', C.gray));
           LOG.line(paint('        本脚本按 m3u8 原文拼接，并已用 S 段「变体」探测做过对照实验。', C.gray));
         } else {
           LOG.line(paint('      403 判读：m3u8 与分片均被拒，多为 CDN 对出口 IP / 时效的拒绝。', C.gray));
@@ -1958,6 +1959,35 @@ async function runLiveBoard(ctx, b) {
   const r = await collectPages(ctx, b);
   bs.items = r.items.length; bs.pages = r.pages;
   ctx.stats.items += r.items.length;
+
+  // ── --channel：按频道名 / code 精确指定单频道（仅直播域；采集完成后过滤，故需 --limit 0） ──
+  if (ctx.channel && ctx.channel.length && r.channels.length) {
+    const normCh = (s) => String(s || '').toLowerCase()
+      .replace(/[\s·•\-—_（）()]/g, '').replace(/超高清|高清|4k|综合|频道/gi, '');
+    const wants = ctx.channel.map((x) => ({ raw: String(x).toLowerCase(), norm: normCh(x) }));
+    // 先精确（名称/归一名称/code 全等），避免 "CCTV-1" 误带出 CCTV-10/13/17；无精确命中再子串回退
+    const exact = (ch, w) =>
+      String(ch.title || '').toLowerCase() === w.raw ||
+      (w.norm && normCh(ch.title) === w.norm) ||
+      (ch.code && String(ch.code).toLowerCase() === w.raw);
+    const loose = (ch, w) =>
+      String(ch.title || '').toLowerCase().includes(w.raw) ||
+      (w.norm && normCh(ch.title).includes(w.norm)) ||
+      String(ch.url || '').toLowerCase().includes(`code=${w.raw}`);
+    let hit = r.channels.filter((ch) => wants.some((w) => exact(ch, w)));
+    let how = '精确';
+    if (!hit.length) { hit = r.channels.filter((ch) => wants.some((w) => loose(ch, w))); how = '子串回退'; }
+    if (hit.length) {
+      LOG.info(`--channel ${how}命中 ${hit.length}/${r.channels.length} 个频道：` +
+        hit.map((x) => `${x.title}${x.code ? `(code=${x.code})` : ''}`).join(' / '));
+      r.channels = hit;
+    } else {
+      LOG.warn(`--channel (${ctx.channel.join('、')}) 在本板块没匹配到频道，跳过播放校验；` +
+        `可用 node src/live-channel-registry.js 查名称与 code`);
+      r.channels = [];
+    }
+  }
+
   if (!r.channels.length) { LOG.warn('该频道栏目没有取到可播地址'); return; }
 
   ctx.stats.dom.live.channels += r.channels.length;
@@ -2148,7 +2178,7 @@ function printSummary(ctx) {
       `通过率 ${((p.ok / p.total) * 100).toFixed(1)}%` +
       (cg.inherited ? paint(`  （另有 ${cg.inherited} 个地址未逐一请求，按同类结论继承）`, C.gray) : ''));
     line('播放 UA', `${ctx.playUAName} · ${trunc(ctx.playUA || '(不发送 UA)', 96)}` +
-      paint('  （gehua CDN 对 Mozilla/5.0 · Chrome/ 前缀有 UA 黑名单，遇 403 自动做双 UA 对照）', C.gray));
+      paint('  （gehua CDN 的 UA 子串黑名单会拒 mozilla/chrome/lavf 等，遇 403 自动做双 UA 对照）', C.gray));
     line('类型分布', Object.entries(p.byKind).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join('   ') +
       (p.skipped ? `   跳过 ${p.skipped}（非 HTTP 协议）` : ''));
     line('拉流流量', fmtBytes(p.bytes) + '（m3u8 首请求全量 · 分片 Range 0-2047 · mp4 Range 0-1023；' +
@@ -2258,8 +2288,8 @@ function selftest() {
 // ═══════════════════════════ CLI ═══════════════════════════
 function parseArgs(argv) {
   const a = {
-    token: process.env.CNAV_TOKEN || '', boards: [], limit: 0, maxPages: 0,
-    play: true, json: '', curlOut: '', exportDir: '', verbose: false, debug: false, full: false, color: true,
+    token: process.env.CNAV_TOKEN || '', boards: [], channel: [], limit: 0, maxPages: 0,
+    play: true, json: '', curlOut: '', exportDir: '', exportOnly: 'all', verbose: false, debug: false, full: false, color: true,
     quiet: false, brief: false, noCache: false, har: '', timeout: 20000, retries: 3,
     delay: 150, section: [1, 2, 3], all: false, help: false, selftest: false,
     playLimit: 40, epSample: 2, playMode: 'cohort', cohortN: 2, cohortRetry: 1, liveMode: 'full', liveSample: 0, playUA: UA, playUAName: 'probe', verifyOnly: false, probeIssue: true, curl: true,
@@ -2271,6 +2301,7 @@ function parseArgs(argv) {
     switch (k) {
       case '--token': a.token = str(); break;
       case '--boards': a.boards = String(str()).split(/[,，\s]+/).filter(Boolean); break;
+      case '--channel': a.channel = String(str()).split(/[,，\s]+/).filter(Boolean); break;
       case '--limit': a.limit = num() || 0; break;
       case '--max-pages': a.maxPages = num() || 0; break;
       case '--play-limit': a.playLimit = num() ?? 40; break;
@@ -2296,6 +2327,11 @@ function parseArgs(argv) {
       case '--json': a.json = str(); break;
       case '--curl-out': a.curlOut = str(); break;
       case '--export': a.exportDir = str() || 'out'; break;
+      case '--export-only': {
+        const s = str();
+        a.exportOnly = s === 'live' || s === 'vod' ? s : 'all';
+        break;
+      }
       case '--no-curl': a.curl = false; break;
       case '--verbose': a.verbose = true; break;
       case '--debug': case '-d': a.debug = true; a.verbose = true; break;
@@ -2367,7 +2403,14 @@ function expiryOf(url) {
  *   vk=kind(电影/电视剧/剧集)  vg=group(剧名/专题)  vb=栏目名
  * 老数据没有这些字段时，回退用 note/label/purpose 推断。
  */
-function exportPlaylists(ctx, dir) {
+/**
+ * @param {string} only 导出范围：'all'(默认) / 'live'(只写 live.m3u8+说明.txt) /
+ *                      'vod'(只写 vod*.m3u8+groups.txt+说明.txt)
+ * 注意：只控制「写哪些文件」，不改变采集/播放校验范围（那由 --boards/--limit 等决定）。
+ */
+function exportPlaylists(ctx, dir, only = 'all') {
+  const wantLive = only === 'all' || only === 'live';
+  const wantVod = only === 'all' || only === 'vod';
   const live = [], vod = [], mirror = [];
   const boardOf = (r) => {
     const p = String(r.purpose || '');
@@ -2560,23 +2603,23 @@ function exportPlaylists(ctx, dir) {
     liveLines.push(`#EXTINF:-1 tvg-id="${attr(tvgId)}" tvg-name="${attr(tvgName)}" tvg-logo="${attr(x.logo)}" group-title="${attr(group)}",${esc(display)}`);
     liveLines.push(x.url);
   });
-  fs.writeFileSync(path.join(dir, 'live.m3u8'), liveLines.join('\n') + '\n');
+  if (wantLive) fs.writeFileSync(path.join(dir, 'live.m3u8'), liveLines.join('\n') + '\n');
 
   // vod.m3u8（全量 + EXTGRP 分组）
   const vodLines = head('影视点播（全量·按剧名/栏目分组）', VT.length + MT.length, expVodStr, expVod.note);
   writeVodEntries(vodLines, VT);
   writeVodEntries(vodLines, MT);
-  fs.writeFileSync(path.join(dir, 'vod.m3u8'), vodLines.join('\n') + '\n');
+  if (wantVod) fs.writeFileSync(path.join(dir, 'vod.m3u8'), vodLines.join('\n') + '\n');
 
   // 分大类列表：vod-tv.m3u8 / vod-movie.m3u8
   const tv = [...VT, ...MT].filter((x) => x.g.cat === '电视剧');
   const movie = [...VT, ...MT].filter((x) => x.g.cat !== '电视剧');
   const tvLines = head('电视剧（按剧名分组）', tv.length, expVodStr, expVod.note);
   writeVodEntries(tvLines, tv);
-  fs.writeFileSync(path.join(dir, 'vod-tv.m3u8'), tvLines.join('\n') + '\n');
+  if (wantVod) fs.writeFileSync(path.join(dir, 'vod-tv.m3u8'), tvLines.join('\n') + '\n');
   const movieLines = head('电影与栏目（按栏目分组）', movie.length, expVodStr, expVod.note);
   writeVodEntries(movieLines, movie);
-  fs.writeFileSync(path.join(dir, 'vod-movie.m3u8'), movieLines.join('\n') + '\n');
+  if (wantVod) fs.writeFileSync(path.join(dir, 'vod-movie.m3u8'), movieLines.join('\n') + '\n');
 
   // groups.txt 分组清单
   const gc = new Map();
@@ -2591,31 +2634,40 @@ function exportPlaylists(ctx, dir) {
   ];
   [...gc.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'zh'))
     .forEach(([k, v]) => groupLines.push(`${String(v.n).padStart(4)} 条  ${k}   （如：${v.sample}）`));
-  fs.writeFileSync(path.join(dir, 'groups.txt'), groupLines.join('\n') + '\n');
+  if (wantVod) fs.writeFileSync(path.join(dir, 'groups.txt'), groupLines.join('\n') + '\n');
 
   const idx = [
     '# 中国视听 · 本地播放列表（英文文件名，便于脚本处理）',
-    `生成于 ${genStr}`, '',
-    `- live.m3u8        直播频道 ${L.length} 条（完整 m3u8 直链，可持续播放）`,
-    `  预计失效 ${expLiveStr} · ${expLive.note}`,
-    `- vod.m3u8         影视全量 ${VT.length + MT.length} 条（#EXTGRP 按剧名/栏目分组，推荐用这个）`,
-    `  预计失效 ${expVodStr} · ${expVod.note}`,
-    `- vod-tv.m3u8      电视剧 ${tv.length} 条（按剧名分组）`,
-    `- vod-movie.m3u8   电影与栏目 ${movie.length} 条（按栏目分组）`,
-    `- groups.txt       分组清单（${gc.size} 组）`,
-    '',
-    '分组说明：',
-    '- 电视剧：从剧集清单的剧名归组，多集合并到同一剧名（EXTGRP:电视剧/剧名）；',
-    '- 电影：来自光影岁月各专题（流金岁月/儿时记忆…），按专题归组（EXTGRP:电影/专题）；',
-    '- 栏目：新视界纪录片/体育/文化等，按栏目归组（EXTGRP:栏目/栏目名）；',
-    '- IPTVChecker 导出 CSV 的 Group Name 列即读取 #EXTGRP，分组后不再显示 Unknown Group。',
-    '',
-    'UA 限制说明（直播 gehua 频道，已实测 28 个 UA）：',
-    '- gehua CDN 是 Tengine UA ACL「子串黑名单」(大小写不敏感)：UA 含 mozilla/chrome/lavf/go-http-client/tivimate 任一子串即 403，其余放行；',
-    '- ✅ 可用 UA(实测200)：aliplayer(任意变体)、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe(不含Lavf)、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、PerfectPlayer、cnav-probe、空UA；',
-    '- ❌ 被拒 UA(403)：浏览器(Mozilla/Chrome/WebView)、含 Lavf/ 的 ffmpeg 默认 UA、Go-http-client(reqwest)、TiviMate(IPTVChecker默认)；子串在中间也拒、大小写不敏感；',
-    '- App 抓包原值(可用)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)；',
-    '- 用法：aptv/IPTVChecker → 设置 → User-Agent 填任一「可用 UA」即可播；vod 走阿里云 VOD 不受此限制；详见 docs/05。',
+    `生成于 ${genStr}`,
+    `导出范围：${only === 'all' ? '直播 + 点播' : only === 'live' ? '仅直播' : '仅点播'}（--export-only ${only}）`, '',
+    ...(wantLive ? [
+      `- live.m3u8        直播频道 ${L.length} 条（完整 m3u8 直链，可持续播放）`,
+      `  预计失效 ${expLiveStr} · ${expLive.note}`,
+    ] : []),
+    ...(wantVod ? [
+      `- vod.m3u8         影视全量 ${VT.length + MT.length} 条（#EXTGRP 按剧名/栏目分组，推荐用这个）`,
+      `  预计失效 ${expVodStr} · ${expVod.note}`,
+      `- vod-tv.m3u8      电视剧 ${tv.length} 条（按剧名分组）`,
+      `- vod-movie.m3u8   电影与栏目 ${movie.length} 条（按栏目分组）`,
+      `- groups.txt       分组清单（${gc.size} 组）`,
+    ] : []),
+    ...(wantVod ? [
+      '',
+      '分组说明：',
+      '- 电视剧：从剧集清单的剧名归组，多集合并到同一剧名（EXTGRP:电视剧/剧名）；',
+      '- 电影：来自光影岁月各专题（流金岁月/儿时记忆…），按专题归组（EXTGRP:电影/专题）；',
+      '- 栏目：新视界纪录片/体育/文化等，按栏目归组（EXTGRP:栏目/栏目名）；',
+      '- IPTVChecker 导出 CSV 的 Group Name 列即读取 #EXTGRP，分组后不再显示 Unknown Group。',
+    ] : []),
+    ...(wantLive ? [
+      '',
+      'UA 限制说明（直播 gehua 频道，已实测 28 个 UA）：',
+      '- gehua CDN 是 Tengine UA ACL「子串黑名单」(大小写不敏感)：UA 含 mozilla/chrome/lavf/go-http-client/tivimate 任一子串即 403，其余放行；',
+      '- ✅ 可用 UA(实测200)：aliplayer(任意变体)、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe(不含Lavf)、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、PerfectPlayer、cnav-probe、空UA；',
+      '- ❌ 被拒 UA(403)：浏览器(Mozilla/Chrome/WebView)、含 Lavf/ 的 ffmpeg 默认 UA、Go-http-client(reqwest)、TiviMate(IPTVChecker默认)；子串在中间也拒、大小写不敏感；',
+      '- App 抓包原值(可用)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)；',
+      '- 用法：aptv/IPTVChecker → 设置 → User-Agent 填任一「可用 UA」即可播；vod 走阿里云 VOD 不受此限制；详见 docs/05。',
+    ] : []),
     '',
     '失效时间说明（2026-12-12 实测修正）：',
     '- 直播 gehua 的 auth_key 首字段是【签发时刻】不是到期时刻！实测有效期约 +2 小时：',
@@ -2626,12 +2678,14 @@ function exportPlaylists(ctx, dir) {
     '- 影视 vod 的 sign 是 AES 密文、URL 看不到 time，按「生成时刻 + 6 小时」保守估计，以遇 403 为准。',
     '',
     'VLC / mpv / PotPlayer 直接打开即可。若 403：先看头部「预计失效时间」，过期则重跑 --export。',
-    `重新生成： node src/cnav-probe.js <原巡检参数> --export out`,
+    `重新生成： node src/cnav-probe.js <原巡检参数> --export out${only === 'all' ? '' : ` --export-only ${only}`}`,
   ].join('\n');
   // 修正脚本名（保持与实际一致）
   fs.writeFileSync(path.join(dir, '说明.txt'), idx.replace('cnav-probe.js', 'cnav-probe.js') + '\n');
 
-  LOG.ok(`播放列表已导出到 ${path.resolve(dir)}/：live.m3u8(${L.length}) vod.m3u8(${VT.length + MT.length}, ${gc.size}组) 电视剧(${tv.length}) 电影/栏目(${movie.length})`);
+  LOG.ok(`播放列表已导出到 ${path.resolve(dir)}/（--export-only ${only}）：` +
+    (wantLive ? `live.m3u8(${L.length}) ` : '') +
+    (wantVod ? `vod.m3u8(${VT.length + MT.length}, ${gc.size}组) 电视剧(${tv.length}) 电影/栏目(${movie.length})` : ''));
   return { live: L.length, vod: V.length, mirror: M.length, groups: gc.size, tv: tv.length, movie: movie.length, dir, generated,
     expiry: { live: expLive.ms, vod: expVod.ms } };
 }
@@ -2653,6 +2707,11 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
 采集深度（默认全量）
   --limit <n>          每板块最多取 n 条，0=不限（默认 0）
   --max-pages <n>      每板块最多翻 n 页，0=不限（默认 0，每页 18 条）
+  --channel <n|c>       只测指定直播频道：频道名（子串，大小写不敏感）或 code，逗号分隔可多个；
+                       仅作用于直播域（VOD 不受影响）。在采集完成后过滤，须配 --limit 0（默认）；
+                       用 --boards 缩小板块可少发列表请求。名称容错去空格/连字符/「综合·高清·4K」；
+                       优先「精确匹配」，无精确命中才子串回退（防止 CCTV-1 误带出 CCTV-10/13/17）
+  --boards <name,...>  只跑指定「板块」（不是频道名），支持子串模糊匹配；--all 时忽略
   --play-mode <m>      cohort（默认）同类抽样 / full 逐个全量
                        cohort：按「CDN + 协议 + 清晰度档」归为若干类，每类取代表验证；
                                同类只要一个通就说明该类的转码产物与鉴权可用，无需逐条重复
@@ -2663,7 +2722,8 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
                        不存在真正的「同类」，逐条才 204 次请求，换来准确的直播通过率
   --live-sample <n>    直播最多校验 n 个，0=全部（默认 0，仅调试时截断用）
   --play-ua <preset>   拉流用的 User-Agent：probe(默认) / app / browser / curl / vlc / bare
-                       gehua CDN(Tengine) 的 UA 黑名单会拒 Mozilla/5.0 与 Chrome/ 前缀：
+                       gehua CDN(Tengine) 的 UA 子串黑名单：含 mozilla/chrome/lavf/
+                       go-http-client/tivimate 任一子串即拒（大小写不敏感，在中间也拒）：
                        403 错误页原文 "denied by UA ACL = blacklist"
                        用 --play-ua app 可复现真实 App/WebView 的播放结果
   --play-limit <n>     full 模式下每板块最多校验 n 个，0=全部（默认 40）
@@ -2688,10 +2748,12 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
 输出
   --json <file>        结构化流水（请求头/响应头/响应体/列表/剧集/播放地址 + net 台账）
   --curl-out <file>    把本次全部 curl（含分片）导出成可执行 shell 脚本
-  --export <dir>       把地址导成两个 m3u8 播放列表（默认目录名 out）：
+  --export <dir>       把地址导成 IPTV 规范播放列表（默认目录名 out），共 6 个文件：
                        live.m3u8（直播完整 m3u8 直链，可持续播放，非分片）
-                       vod.m3u8 （影视全量 vod ?sign= 直链 + 镜像）
-                       文件头写明生成时间与预计失效时间；VLC/mpv/PotPlayer 可直接打开
+                       vod.m3u8 / vod-tv.m3u8 / vod-movie.m3u8 / groups.txt（影视全量+分组）
+                       说明.txt（生成时间与预计失效时间、UA 要求、403 排查）
+  --export-only <m>    只写某一类：all(默认) / live(只写 live.m3u8+说明.txt) /
+                       vod(只写 vod*.m3u8+groups.txt+说明.txt)；不改变采集与播放校验范围
   --no-curl            日志里不打印 curl
   --no-color           关闭 ANSI 颜色
 
@@ -2715,6 +2777,8 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
   node cnav-probe.js --play-mode full --play-limit 0        # 逐条全量校验（出准确通过率基线）
   node cnav-probe.js --cohort 3 --cohort-retry 2            # 每类 3 个代表，失败复核 2 个
   node cnav-probe.js --limit 6                              # 快速冒烟
+  node cnav-probe.js --boards 总台频道 --channel CCTV-1综合    # 只测单个直播频道（按名称）
+  node cnav-probe.js --boards 总台频道 --channel 27748 -d      # 只测单个直播频道（按 code）
 `);
 }
 
@@ -2736,7 +2800,7 @@ async function main() {
   stats.dom = { live: { channels: 0 }, vod: { movies: 0, series: 0, episodes: 0, epsInGroup: 0 } };
   const ctx = {
     token: a.token, tokenSource: a.token ? '--token 指定' : '', stats, play: a.play,
-    limit: a.limit, maxPages: a.maxPages, playLimit: a.playLimit, epSample: a.epSample,
+    limit: a.limit, maxPages: a.maxPages, channel: a.channel, playLimit: a.playLimit, epSample: a.epSample,
     playMode: a.playMode, cohortN: a.cohortN, cohortRetry: a.cohortRetry,
     liveMode: a.liveMode, liveSample: a.liveSample,
     playUA: a.playUA, playUAName: a.playUAName, uaProbed: new Set(),
@@ -2754,6 +2818,8 @@ async function main() {
     `播放校验 ${a.play ? `开（直播 ${a.liveMode === 'full' ? '逐条' : `同类 ${a.cohortN} 个`}` +
       ` · 点播 ${a.playMode === 'full' ? '逐条' : `同类 ${a.cohortN} 个代表`}）` : '关'}   ` +
     `日志 ${LOG.debugMode ? 'debug（含响应体）' : a.brief ? 'brief' : 'audit（完整请求/响应/curl）'}`);
+  if (a.channel.length) LOG.info(`指定频道 ${a.channel.join('、')}（仅直播域 · --limit ${a.limit}` +
+    `${a.limit ? '，注意可能截断目标频道' : ''}）`);
 
   // ── token ──
   if (!ctx.token && a.har) {
@@ -2856,7 +2922,7 @@ async function main() {
   printSummary(ctx);
 
   if (a.exportDir) {
-    exportPlaylists(ctx, a.exportDir);
+    exportPlaylists(ctx, a.exportDir, a.exportOnly);
   }
 
   if (a.curlOut) {
