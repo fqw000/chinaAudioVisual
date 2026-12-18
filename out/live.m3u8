@@ -1,7 +1,7 @@
 #EXTM3U x-tvg-url="https://epg.112114.xyz/pp.xml"
-# 中国视听 · 电视台直播（完整 m3u8） · 56 条
-# 生成时间: 2026-12-17 22:19:55
-# 预计失效时间: 2026-12-17 22:58:45  ← 取本列表主流到期时刻的最早者（8/56 条有效；剔除 13 条陈旧/超长异常值）
+# 中国视听 · 电视台直播（完整 m3u8） · 62 条
+# 生成时间: 2026-12-18 01:21:41
+# 预计失效时间: 2026-12-18 01:59:38  ← 取本列表主流到期时刻的最早者（9/62 条有效；剔除 13 条陈旧/超长异常值）
 # 时效口径：gehua auth_key 首字段是【签发时刻】，实测有效期约 +2 小时（本文件失效时间已按此折算）；
 #   旧版本曾把签发时刻误当到期时刻，标注比实际早约 2 小时——若按旧标注判过期会误判，以遇 403 为准。
 # 过期表现：CDN 返回 403；届时重跑 --export 生成新地址即可
@@ -23,20 +23,41 @@
 #EXTGRP:超高清频道
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="天津卫视" tvg-name="天津卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*d42d12beb21d2c2ff20a86969457a719.jpg" group-title="超高清频道",天津卫视4K超高清
-http://zgst.tx.wisetv.com.cn/TJIPTV/TJWS4K.m3u8?txSecret=c2e92839c64e1f1ad8ab988d281d1473&txTime=6B246925&GUID=AZZ82kdrJayVDFcltHhS7aPAWuvUCEVF3w
+http://zgst.tx.wisetv.com.cn/TJIPTV/TJWS4K.m3u8?txSecret=080a26f71498c7f0e7cc39af2edc1a22&txTime=6B24938A&GUID=Ac9ZSuFrJdb60oGLVG2sk1BQ1izoVmq0yg
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏卫视" tvg-name="江苏卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*d976098da312c95484ada807ea39c151.png" group-title="超高清频道",江苏卫视4K超高清
-https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=9d30d7e6bf18307964c1b07a7225a6dd&txTime=6B246925
+https://zjcn-live-play-encrypted.jstv.com/4klive/jsws4kpro.m3u8?txSecret=fbd9f80307ab51829e2a992ebdb03b0a&txTime=6B24938A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="山东卫视" tvg-name="山东卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*808474989d40f909ed30c8e4e2f5dd2a.png" group-title="超高清频道",山东卫视4K超高清
-https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=f1d3a882f34cc64448ac9f730cb7feac&t=1797543985
+https://alivealone302.litenews.cn/21/c43e2c9a802f42dbb432d30f60cb86f2/playlist.m3u8?k=d5267f6b5ee5fbc73b76240ba7ead0fe&t=1797554794
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="湖南卫视" tvg-name="湖南卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*5b61bfe63da8b441d3009a171b1ea1ba.png" group-title="超高清频道",湖南卫视4K超高清
 http://hlsal-ldvt.qing.mgtv.com/nn_live/nn_x64/dWlwPTEyNy4wLjAuMSZ1aWQ9cWluZy1jbXMmbm5fdGltZXpvbmU9OCZjZG5leF9pZD1hbF9obHNfbGR2dCZ1dWlkPTliODY4NmU5ZTM2YzYwMmMmZT02OTE0NjA0JnY9MSZpZD1ITldTWkdTVCZzPTcwN2RiYTc2YzJjNmJmMTQ4MmUyZGYzOWU2NWM3YWFi/HNWSZGST.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="重庆卫视" tvg-name="重庆卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/1024*1024*206b06979b981e1bc7d5ecd0cc7dcd8f.jpg" group-title="超高清频道",重庆卫视4K超高清
+https://lwhtest.cbgcloud.cn/live/cqtv_4k_test.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="四川卫视" tvg-name="四川卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*ee3a1d36962903c802da2e11a2c4dd0e.png" group-title="超高清频道",四川卫视4K超高清
+https://hcmmslivef.scgczm.com/live/4ksctv1.m3u8?auth_key=1797559178-0-0-cd250035190f1324df915747e716ffd9
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="贵州卫视" tvg-name="贵州卫视4K超高清" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*4eb1cd51a904522aa94b953fbf5e13be.jpg" group-title="超高清频道",贵州卫视4K超高清
 https://gc6b9g2jvpee.gzstv.com/live/20261203zbtest_4K.m3u8
 #EXTGRP:地面频道
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="经济生活" tvg-name="经济生活" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*779a2e5506e328da16a4d89f06d0b8f6.jpg" group-title="地面频道",经济生活
+https://s1.pull.hebrts.cn/a7f3/m5q8r1z4.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="都市" tvg-name="都市" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*ba358ce7d588394ec645c479943b1de1.jpg" group-title="地面频道",都市
+https://s1.pull.hebrts.cn/a7f3/f6t2a9s7.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="文旅体育" tvg-name="文旅体育" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*97d2660ec1eb4f5b4789972191d57c22.jpg" group-title="地面频道",文旅体育
+https://s1.pull.hebrts.cn/a7f3/v3b5h8n1.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="少儿科教" tvg-name="少儿科教" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*c4ff67f072ede5360a9d1a46ffa4c448.jpg" group-title="地面频道",少儿科教
+https://s1.pull.hebrts.cn/a7f3/c9w4k7m2.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="三农" tvg-name="三农" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*286d5314d4625f8ac5adb1d3e828748e.jpg" group-title="地面频道",三农
+https://s1.pull.hebrts.cn/a7f3/x1p6r8y3.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="吕梁新闻综合" tvg-name="吕梁新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/1254*1254*ad17ff30da0f0646b4d3aeb3bdd190f5.png" group-title="地面频道",吕梁新闻综合
 https://live.llxw.cn:8088/rftlive/b8786a5cba024cd0938dbd3268b058f5/b8786a5cba024cd0938dbd3268b058f5.m3u8
@@ -89,9 +110,6 @@ http://play1-qk.nmtv.cn/live/1735546836103043.m3u8
 #EXTINF:-1 tvg-id="鄂尔多斯台新闻综合" tvg-name="鄂尔多斯台新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/862*862*37ed36dbdf24332d71b777b57c6b49ca.jpg" group-title="地面频道",鄂尔多斯台新闻综合
 http://play1-qk.nmtv.cn/live/1735546299241021.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
-#EXTINF:-1 tvg-id="巴彦淖尔台新闻综合" tvg-name="巴彦淖尔台新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/720*576*8632480c0250b22747fe5dcc2e9e2b70.jpg" group-title="地面频道",巴彦淖尔台新闻综合
-http://play1-qk.nmtv.cn/live/1735546423467029.m3u8
-#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="乌海台新闻综合" tvg-name="乌海台新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/1200*1200*37e832d8eb887b27554b131b366bbadb.png" group-title="地面频道",乌海台新闻综合
 http://play1-qk.nmtv.cn/live/1735546358166026.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
@@ -120,22 +138,22 @@ http://stream2.jlntv.cn/baicheng1/sd/live.m3u8?_upt=38fb03bc1743340233
 http://stream2.jlntv.cn/baishan1/sd/live.m3u8?_upt=76b153931743154677
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏城市频道" tvg-name="江苏城市频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*79d8c80084554c98029bb199c52f8cb5.jpg" group-title="地面频道",江苏城市频道
-https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=f1ea0cb1bf6063b086da77e117aa7cb8&txTime=6B2469BF
+https://zjcn-live-play-encrypted.jstv.com/live/jscs_live.m3u8?txSecret=e1e40b10a887d2e8d82853ab7da40f00&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏影视频道" tvg-name="江苏影视频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*4fd7d8b276bdc6cab083f7599e0c5d78.jpg" group-title="地面频道",江苏影视频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=1a98091102f3f9dac1cb1aa5802327dd&txTime=6B2469BF
+https://zjcn-live-play-encrypted.jstv.com/live/jsys_live.m3u8?txSecret=1f78c21959906357da639302513ad376&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏新闻频道" tvg-name="江苏新闻频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*73e6471b642623f7e7aa7056ff78e341.jpg" group-title="地面频道",江苏新闻频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=515d0696a45058da4cd2aca759b7e8c2&txTime=6B2469C0
+https://zjcn-live-play-encrypted.jstv.com/live/jsxw_live.m3u8?txSecret=21436fafd9a063170f58d17a9c002ec2&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏体育休闲频道" tvg-name="江苏体育休闲频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*3ba1e02867353771670b5ba63a64a25f.jpg" group-title="地面频道",江苏体育休闲频道
-https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=d5ed9d0a43616e831768426e6fd5687b&txTime=6B2469C0
+https://zjcn-live-play-encrypted.jstv.com/live/jsxx_live.m3u8?txSecret=009838af4748705e989bf27cbd40be4b&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江苏优漫卡通频道" tvg-name="江苏优漫卡通频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/230*194*d78a2a99af8bc6d12637cb5672a8923c.jpg" group-title="地面频道",江苏优漫卡通频道
-https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=88c5efb9fba9632e92458459f5e0d93b&txTime=6B2469C0
+https://zjcn-live-play-encrypted.jstv.com/live/ymkt_live.m3u8?txSecret=7509367aae9c20ff0c492ee9415b4b67&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="常州新闻综合频道" tvg-name="常州新闻综合频道" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*fc13fd4a57ae9e322ed44a351d606ef9.jpg" group-title="地面频道",常州新闻综合频道
-https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=19308c848ed1822b1e6f834932f67d16&txTime=6B2469C0
+https://zjcn-live-play-encrypted.jstv.com/live/changzhou.m3u8?txSecret=b557853ea5e25e68360b5034a12672d9&txTime=6B24940A
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="温州新闻综合" tvg-name="温州新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/900*900*fbc9db088a985686d7d16678479cf923.jpg" group-title="地面频道",温州新闻综合
 http://play-qk.wzrb.com.cn/live/1728463192330572.m3u8?auth_key=2109032891-727f77061cb64723a1ace13b32355fe2-0-7ecddffead7bbd1662bf36bced4845cf
@@ -179,14 +197,14 @@ https://tencentplaybusiness.gztv.com/live/zonghes.m3u8
 #EXTINF:-1 tvg-id="珠海新闻综合" tvg-name="珠海新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/919*795*36a8f27d932b92bfe49202347b358ba6.jpg" group-title="地面频道",珠海新闻综合
 https://publive.zhrct.com/zhtv1/zhtv1.m3u8?auth_key=1846377627-0-0-0299971d8df328389d66143f799797aa
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
-#EXTINF:-1 tvg-id="汕尾新闻综合" tvg-name="汕尾新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/99*102*49311b38cd368bc3065689b9004eeb13.png" group-title="地面频道",汕尾新闻综合
-https://iswtv.swrtv.com/live/xwzhpd.m3u8
-#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="东莞新闻综合" tvg-name="东莞新闻综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/1080*1080*7d98c3cf9d1b3134371030376eeaea69.png" group-title="地面频道",东莞新闻综合
 https://stream.sun0769.com/dgrtv1/mp4tv1_1500/index.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="江门综合" tvg-name="江门综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/1388*1372*123aa7dc4155fa409999dd6ac2b44928.jpg" group-title="地面频道",江门综合
 http://tidelive.jmtv.cn/lsdream/BRXH74E/800/z7ddRgH.m3u8
+#EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
+#EXTINF:-1 tvg-id="重庆新闻" tvg-name="重庆新闻" tvg-logo="https://api.chinaaudiovisual.cn/storage/600*600*f8ed03966a61cc0c7a3fa2e524caaff9.jpg" group-title="地面频道",重庆新闻
+https://lwhtest.cbgcloud.cn/live/cbg_cqnews.m3u8
 #EXTVLCOPT:http-user-agent=VLC/3.0.20 LibVLC/3.0.20
 #EXTINF:-1 tvg-id="拉萨汉语综合" tvg-name="拉萨汉语综合" tvg-logo="https://api.chinaaudiovisual.cn/storage/675*675*024968ad9827c1da141b1993756f32c9.jpg" group-title="地面频道",拉萨汉语综合
 https://live.lasatv.cn/HYZH/20260114.m3u8?auth_key=1823328676-0-0-f010726bb255eac8c0aa85d86992d9dd
