@@ -198,7 +198,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | 网络框架 | 阿里 ANet（`anetwork.channel.*`），非 OkHttp |
 | 统一鉴权 | 请求头 `sign` = `Base64(AES-256-ECB("01234567890123450123456789012345", {"time","params","url"}))` |
 | token | `POST /web/user/getVisitor`（空 body）下发的 32B 随机串，44 位 base64，长期有效 |
-| sign 校验 | 无时间窗、不绑设备 → 可重放；`params` 需参数名升序 |
+| sign 校验 | **API sign 头有 30 分钟时间窗**（`time` 早于 now-1800s 返回 `code:405 请求验证时间过期`，未来不限；不绑设备/IP，窗内可重放）；`signFile`（`{time,file}`，`/storage/*`）实测无时间窗；`params` 需参数名升序 |
 | CDN 防盗链 | 三套并存：`auth_key`（阿里）、`txSecret/txTime`（腾讯）、自家 `sign`；⚠️ 12-24 起点播 CDN 已强制 `auth_key`（[docs/16](docs/16-点播403根因与CDN鉴权变更.md)） |
 | 403 两大坑 | gehua 分片路径的 `ipcdn,` 前缀被截；Tengine UA 黑名单（`Mozilla/5.0`/`Chrome/`） |
 
@@ -250,4 +250,4 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 ## 合规声明
 
-本项目对接口的还原与验证用于**协议兼容性研究与安全评估**。文中已指出该认证机制的实际防护价值接近零（弱密钥、无时间窗、可重放、token 可无限申请），可作为厂商侧安全整改输入。请勿用于绕过鉴权、批量爬取或任何未经授权的访问。
+本项目对接口的还原与验证用于**协议兼容性研究与安全评估**。文中已指出该认证机制的实际防护价值接近零（弱密钥、不绑设备/IP、`signFile` 无时间窗、token 可无限申请；API sign 头仅有 30 分钟时间窗），可作为厂商侧安全整改输入。请勿用于绕过鉴权、批量爬取或任何未经授权的访问。

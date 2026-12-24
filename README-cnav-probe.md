@@ -395,7 +395,8 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | 凭证 | 时效 | 处理 |
 | -- | -- | -- |
 | token | 长期；缓存 7 天（`~/.cnav_token.json`，0600） | 运行期复用，不签号（`getVisitor` 按出口 IP 限流） |
-| API `sign` / `signFile` | 每请求现签；无时间窗，旧 sign 可重放 | 纯 AES 计算，零网络 |
+| API `sign` 头 | 每请求现签；**30 分钟时间窗**（`time` 早于 now-1800s 返回 `code:405 请求验证时间过期`，未来不限；不绑设备/IP，窗内可重放） | 纯 AES 计算，零网络 |
+| `signFile`（`/storage/*`） | 明文 `{time,file}`；实测无时间窗（-1h 旧 sign 仍能 302 现签） | 纯 AES 计算，零网络 |
 | gehua `auth_key` | 首字段 =**请求时刻 +1800s**（2026-12-17 复测），量级 ≈ +2h；每次现取新签 | 别把首字段当到期时刻（遇 403 为准）；详见 `docs/15 §3.3` |
 | 腾讯云 `txTime` | 十六进制**到期时刻**，实测 = 签发 +1h | 勿套 +2h；每次 API 响应现签 |
 | VOD `sign` | ⚠️ **12-17 实测不校验 `time`、3 天后仍 206，但 12-24 已被服务端变更推翻**：点播 CDN 现强制 `auth_key`，无 `auth_key` 的 `?sign=` 一律 403 | 不要再按「sign 时效」排查；先读 `x-tengine-error`，见 `docs/16` |
@@ -561,7 +562,7 @@ token  = POST /web/user/getVisitor 下发的 Base64 串（44 字符，解码 32B
 
 - 接口 API 路径在 HTTP/2 + ANet 下不可从 SSL 层读，`sign` 头可解密复核。
 - `getVisitor` 失败响应是 `{"code":0,"data":"错误","success":false}` —— `code:0` 但 `success:false`，只看 `code` 会误判成功。
-- 限流按出口 IP 计数建号；`sign` 无时间窗，旧 sign 可重放。
+- 限流按出口 IP 计数建号（约 5~8s 冷却窗口，快速连打第 3 次起 `data:"错误"`）；`sign` 头有 **30 分钟时间窗**（超 1800s 返回 `code:405 请求验证时间过期`），`signFile` 实测无时间窗。
 - CDN 认证**四套**并存：`auth_key=<签发时刻>-<rand>-<uid>-<md5>`（gehua B 型，阿里/网宿系）、`auth_key=<到期时刻>-0-0-<md5>`（B.9 现签 A 型，TTL 4h）、`txSecret&txTime`（腾讯云，`txTime` 是 hex 秒）、`sign=<AES>`（自家）。脚本会解码到期时间并标注「剩 N 分钟 / 已过期」。
   **口径修正**：gehua B 型 `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h；B.9 现签 A 型首字段**就是到期时刻**，`expiryOf()` 按形态分别解析（`isVodAuthKey()` 判定 rand/uid 是否为 0）。
   ⚠️ **2026-12-24 更正**：VOD `?sign=` 的「实测不校验时效」结论已被服务端变更推翻——`vod.chinaaudiovisual.cn` 启用 `auth_key` URL 鉴权后，缺 `auth_key` 的地址一律 403（`x-tengine-error: denied by req auth: no url arg auth_key`），详见 `docs/16-点播403根因与CDN鉴权变更.md`。**修复已内建进 `--export`**：经 B.9 现取 302 换服务端现签 `auth_key`（TTL 4h，无需 CDN 私钥），见 `docs/18`；独立工具 `tools/refresh-vod-auth.py` 可就地换签已有列表。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
