@@ -30,7 +30,8 @@ china-audiovisual-protocol/
 │   ├── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
 │   ├── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
 │   ├── 16-点播403根因与CDN鉴权变更.md ★out/ 点播 403 的根因、证据链、修复与判定工具
-│   └── 17-App真实拉流抓包复核-2026-12-24.md ★App 无独立换取链路、auth_key 仅新上架落库、2160 组反推
+│   ├── 17-App真实拉流抓包复核-2026-12-24.md ★API 响应层统计、形态 A 落库字段、私钥反推（结论已被 18 部分修正）
+│   └── 18-点播auth_key现取302修复路径.md ★★B.9 现取 302 恢复全量可播列表、TTL 4h、definition 档位
 ├── .github/workflows/
 │   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
@@ -44,7 +45,8 @@ china-audiovisual-protocol/
 ├── tools/                         分析与验证工具
 │   ├── analyze-ttl.py             离线解密 VOD sign / 解析 auth_key·txTime / 输出有效期分布（见 docs/15）
 │   ├── diagnose-vod-auth.py       点播 403 / auth_key 鉴权判定：单 URL 或 --playlist 抽样（见 docs/16）
-│   └── analyze-har-auth.py        离线解析 HAR：aliVodInfo / playURL / auth_key 下发范围（见 docs/17）
+│   ├── analyze-har-auth.py        离线解析 HAR：aliVodInfo / playURL / auth_key 下发范围（见 docs/17）
+│   └── refresh-vod-auth.py        ★B.9 现取 302 批量刷新 auth_key，恢复全量可播列表（见 docs/18）
 ├── stremio/                       Stremio addon：四模块 + 点播时现签地址
 │   ├── addon.js / api/index.js / cf-worker.js   本地 / Vercel / CF Workers 三个入口
 │   ├── lib/handler.js             ★共享四模块路由(catalog/search/meta/stream)
@@ -126,7 +128,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | `out/live.m3u8` | 59 条直播 | 2026-12-17 00:27:28 | 2026-12-17 01:07:18 | ⏳ 见文件头时效，过期重导 |
 | `out/vod.m3u8` | 10090 条（含分组） | 2026-12-17 00:27:28 | 2026-12-17 06:27:28 | ⏳ 见文件头时效，过期重导 |
 
-> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），旧的 `?sign=` 地址一律 403，重跑 `--export` 不会修好；判定用 `tools/diagnose-vod-auth.py`，详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)。
+> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），旧的 `?sign=` 地址一律 403，重跑 `--export` 不会修好；判定用 `tools/diagnose-vod-auth.py`，恢复全量可播用 `tools/refresh-vod-auth.py`（B.9 现取 302，TTL 4h），详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)、[docs/18](docs/18-点播auth_key现取302修复路径.md)。
 <!-- STATUS:END -->
 
 > ⚠️ **2026-12-24 点播 403 变更**：`vod.chinaaudiovisual.cn` 已启用阿里云 CDN/OSS 的 `auth_key` URL 鉴权，
@@ -135,6 +137,11 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 > 因为这不是时效问题；只有 API 直接下发 `auth_key` 的地址可播。判定用
 > `python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5`，
 > 探针已加入导出前自动探测与过滤。完整证据链见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)。
+>
+> ✅ **已有修复路径（[docs/18](docs/18-点播auth_key现取302修复路径.md)）**：服务端 `/storage/video/<videoId>.mp4`
+> 带 `sign` 头会 302 到现签 `auth_key` 的可播地址（TTL 4h），无需 CDN 私钥：
+> `python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out out/vod-auth.m3u8 --definition HD`，
+> 配合每小时刷新的 workflow 即可保持有效。
 
 | 文件 | 内容 | URL 形态 / 分组 |
 | --- | --- | --- |
@@ -228,7 +235,8 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 三层根因、认证时效、`--export` / `--export-only` 六产物与 IPTV 规范、定时刷新现状。
 16. **[16 · 播放地址真实有效期与刷新机制](docs/15-播放地址真实有效期与刷新机制.md)** —— ★VOD sign 无时效（3 天前旧地址仍 206，此条已被 12-24 变更推翻）、腾讯云 CSS 签发 +1h、gehua 首字段 = 请求 +1800s、第三方直链不随更新刷新；回答「每一次更新都能重新刷新有效期吗」，附 `tools/analyze-ttl.py` 离线复核与现有标注偏差清单。
 17. **[17 · 点播 403 根因与 CDN 鉴权变更](docs/16-点播403根因与CDN鉴权变更.md)** —— ★`no url arg auth_key` 的证据链、影响范围、导出前自动探测与过滤，附 `tools/diagnose-vod-auth.py`。
-18. **[18 · App 真实拉流抓包复核](docs/17-App真实拉流抓包复核-2026-12-24.md)** —— iOS App 抓包证明 API 层无独立换取链路、`auth_key` 是落库字段且仅新上架资源带；附 `tools/analyze-har-auth.py` 离线分析器。
+18. **[18 · App 真实拉流抓包复核](docs/17-App真实拉流抓包复核-2026-12-24.md)** —— iOS App API 层响应统计、形态 A 落库字段与私钥反推；「无换取链路」结论已被 19 修正；附 `tools/analyze-har-auth.py`。
+19. **[19 · 点播 auth_key 现取 302 修复路径](docs/18-点播auth_key现取302修复路径.md)** —— ★★播放器抓包证明存量内容可播，B.9 现取通道 + `tools/refresh-vod-auth.py` 恢复全量，TTL 4h / LD·SD·HD 档位 / workflow 集成。
 
 ---
 

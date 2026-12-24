@@ -59,6 +59,8 @@
  *                 x-tengine-error: denied by req auth: no url arg auth_key → 本地 ?sign= 现签不再被认可；
  *                 只有 API 在 playURL 里直接下发 auth_key 的点播地址可播。导出前自动探测并过滤，
  *                 完整证据链见 docs/16-点播403根因与CDN鉴权变更.md。
+ *                 但 /storage/video/<vid>.mp4 + sign 头会 302 到现签 auth_key（TTL 4h），
+ *                 用 tools/refresh-vod-auth.py 可恢复全量可播列表；见 docs/18-点播auth_key现取302修复路径.md。
  *
  * 直播 403 的根因（2026-12-11 修正）
  *   geHuaLive 返回的 m3u8 里，分片路径本身带逗号：ipcdn,CCTV1SD_1200K/299/499/857.ts
@@ -1833,7 +1835,8 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
           LOG.line(paint('        只有 API 在 playURL 里直接下发 auth_key 的地址可播；详见 docs/16。', C.yellow));
         } else if (/invalid md5hash/i.test(tErr)) {
           LOG.line(paint('      403 判读：auth_key 格式对但 md5 错（invalid md5hash）——', C.yellow));
-          LOG.line(paint('        A 型 md5 依赖 CDN 私钥，本地无法补签；重跑 --export 也不会修好。详见 docs/16 / docs/17。', C.yellow));
+          LOG.line(paint('        A 型 md5 依赖 CDN 私钥，本地无法补签；重跑 --export 也不会修好。', C.yellow));
+          LOG.line(paint('        改用 tools/refresh-vod-auth.py 经 B.9 现取 302 换取服务端现签地址（docs/18）。', C.yellow));
         } else if (failHop === 0) {
           LOG.line(paint('      403 判读：m3u8 本身被拒，与分片路径无关', C.gray));
           LOG.line(paint('        ① 看上面 Auth 行：txTime / auth_key 是否已过期（已给出到期时刻与剩余）；', C.gray));
@@ -2672,6 +2675,8 @@ function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
       '# 本文件只包含 API 在 playURL 中直接下发 auth_key 的地址（可播），',
       `#   已被过滤 ${unsignedDropped} 条无 auth_key 的裸地址（加 --keep-unsigned-vod 可保留旧行为）。`,
       '# 判定与排障：python3 tools/diagnose-vod-auth.py <URL>；详见 docs/16。',
+      '# 恢复全量可播：python3 tools/refresh-vod-auth.py --playlist <本文件> --out <新文件> --definition HD',
+      '#   （B.9 /storage/video/<vid>.mp4 现取 302，服务端现签 auth_key，TTL 4h；详见 docs/18）',
       '# ──────────────────────────────────────────────────',
     ] : [
       '# ── 播放验证 ──────────────────────────────────────',
@@ -2809,6 +2814,8 @@ function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
       `- 本次探测：${authMode.reason}；已过滤 ${unsignedDropped} 条无 auth_key 的裸地址；`,
       '- 复现判定：python3 tools/diagnose-vod-auth.py <URL>（读 x-tengine-error / x-oss-cdn-auth）；',
       '- 服务端回滚后重跑 --export 会自动恢复全量导出（探测返回 206 即判定为 open）。',
+      '- 恢复全量可播（无需等回滚）：tools/refresh-vod-auth.py 经 /storage/video/<vid>.mp4',
+      '  现取 302 拿服务端现签 auth_key（TTL 4h），配合每小时刷新保持有效；详见 docs/18。',
     ] : [
       '- 影视 vod 的 ?sign= 实测不校验 time（12-17 快照，-365d/+365d 现签均 206）；',
       '  文件头「生成 + 6 小时」只是保守提示，不是寿命，以遇 403 为准。',
@@ -2901,6 +2908,7 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
   --keep-unsigned-vod  导出前探测到 CDN 强制 auth_key 时，仍保留无 auth_key 的 ?sign= 裸地址
                        （这些地址当前必 403，仅供调试/服务端回滚前后对比；默认过滤）
                        探测：1 个 Range: bytes=0-1 请求读 x-tengine-error，详见 docs/16
+                       要恢复全量可播：tools/refresh-vod-auth.py（B.9 现取 302，TTL 4h，见 docs/18）
   --no-curl            日志里不打印 curl
   --no-color           关闭 ANSI 颜色
 
