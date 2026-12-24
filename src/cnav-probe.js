@@ -3454,7 +3454,7 @@ async function main() {
     s.check('点播/镜像播放', mv === 0 || mir.ok + vod.ok === mv,
       mv === 0 ? '无样本' : `mirror ${mir.ok}/${mir.n} · vod ${vod.ok}/${vod.n}`, mv === 0);
     s.check('直播播放', live.n === 0 || live.ok === live.n,
-      live.n === 0 ? '无样本' : `live ${live.ok}/${live.n}` + (live.ok < live.n ? '（CDN 403 居多）' : ''),
+      live.n === 0 ? '无样本' : `live ${live.ok}/${live.n}` + (live.ok < live.n ? '（详见失败原因归类：地址失效/时效/出口不可播）' : ''),
       live.n === 0);
   }
 

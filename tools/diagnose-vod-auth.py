@@ -40,6 +40,9 @@ def probe(url, auth_key=None, timeout=12):
         "User-Agent": UA,
         "Range": "bytes=0-1",
         "Accept": "*/*",
+        # 与官方播放器一致：点播带此 Referer 无害（实测 206 不变），
+        # 直播 4K/地方台 CDN 缺它必 403（见 docs/20），故默认一并注入。
+        "Referer": "https://api.chinaaudiovisual.cn/",
     })
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -67,7 +70,7 @@ def classify(status, h):
     if "UA ACL" in te or "denied by UA" in te:
         return "UA_ACL", "命中 Tengine UA 子串黑名单（gehua 直播 CDN 的情形），换白名单 UA"
     if status == 403:
-        return "403_OTHER", "403 但未给出鉴权原因；再看 server / x-tengine-error，可能是防盗链、出口 IP 或时效"
+        return "403_OTHER", "403 但未给出鉴权原因；若 server 为 MC_VCLOUD_LIVE 等直播 CDN，先确认已带官方 Referer: https://api.chinaaudiovisual.cn/（见 docs/20），再看防盗链 / 出口 IP / 时效"
     return "OTHER", "非鉴权类失败（网络/路径/流下线）"
 
 

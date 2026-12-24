@@ -61,6 +61,32 @@
 - 播放校验小矩阵：`live 5/5`；导出 `live.m3u8` 每条频道均带 `#EXTVLCOPT:http-referrer`。
 - 探针自检 `3/3`、Stremio addon 自检 `55/55` 全通过。
 
+### 4.1 修复前后对照（同一出口 IP、同一批 403 重灾板块）
+
+用旧代码跑出的 `log2.txt` vs 注入官方 Referer 后的当前代码，同样跑「超高清频道 + 地面频道」（164 个频道）：
+
+| 指标 | 旧代码（漏 Referer） | 当前代码（注入 Referer） |
+| --- | --- | --- |
+| 超高清频道通过率 | 42.9%（6/14） | 57.1%（4/7，受 `--play-limit` 抽样） |
+| 地面频道通过率 | 50.7%（76/150） | 78.6%（55/70） |
+| 失败原因归类 | **39 条 m3u8 403** + 36 内容不是媒体 + 13 请求失败 + 6 5xx + 4 DNS + 3 404 + 3 连接失败 | **0 条 403**，仅 3 条 `m3u8 404`（巴彦淖尔台、齐齐哈尔、大兴安岭——真实地址失效） |
+| 检测地址通过率 | 55.0% | **95.2%（59/62）** |
+
+**403 归零**，剩下的失败全是真实 404 / 过期 / 出口不可播，不再是 Referer 缺失。这也印证了日志里「41 条 CDN 拒绝」的主因确为缺官方 Referer。
+
+### 4.2 其他代码里的 403 一并修复清单
+
+| 文件 | 原有 403 风险 | 处置 |
+| --- | --- | --- |
+| `src/cnav-probe.js` | `hdrFor()` 不带 Referer；导出 `live.m3u8` 无 `#EXTVLCOPT:http-referrer`；自检结论硬编码「CDN 403 居多」 | 已注入 Referer + 导出标签 + 403 去 Referer 对照 + 修正自检文案 |
+| `stremio/lib/handler.js` | `proxyHeaders` 只注入 UA | 已同时注入 `Referer`（直播流走 Stremio streaming server 代理时带上） |
+| `stremio/lib/cnav-core.js` / `cf-worker.js` | B.9 现取 `resolveVodAuthKey` / `resolveVod` 请求头 | 已含 `Referer: ${API}/` + aliplayer UA（点播 auth_key 现取通道，见 docs/18） |
+| `tools/refresh-vod-auth.py` | B.9 现取请求头 | 已含 `Referer: API + "/"` |
+| `tools/diagnose-vod-auth.py` | `probe()` 不带 Referer，直播 403 会误判「403_OTHER」；判读未提 Referer | 本次补上官方 Referer（点播带它实测 206 不变）+ 403_OTHER 文案指向 docs/20 |
+| `stremio/diagnose-live.js` | ③ 段用构建期过期旧地址且只带 UA，导致永远 403、无法区分 UA 黑名单与 Referer | 本次改为优先用 ② 现取的实时地址，加官方 Referer + 无 Referer 对照 |
+
+> 仍无法本地修复的两类：① 真实 `auth_key`/`txTime` 过期（时效问题，只能靠定时 `--auth-refresh` / 每周全量重采更新，属预期机制）；② 少数 CDN 带 Referer 反被拒（奥点云等，已按 host 例外）；③ 真实 404 流下线（换源，无解）。
+
 ## 5. 播放器端注意事项
 
 - VLC / IPTVChecker / aptv / Perfect Player 会自动读取 `#EXTVLCOPT:http-user-agent` 与 `#EXTVLCOPT:http-referrer`，通常无需手动设置。

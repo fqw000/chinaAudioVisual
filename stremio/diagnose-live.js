@@ -63,17 +63,26 @@ async function getText(url, opt = {}) {
     line('  → addon 会回退到构建期静态快照（其 auth_key 多半已过期），这就是你看到的「现取失败/过期」。');
   }
 
-  head('③ CDN 拉流 UA 黑名单对照（用一条旧地址，只看 UA 差异）');
-  for (const [label, ua] of [
-    ['VLC（白名单）', core.SAFE_UA],
-    ['aliplayer（白名单）', 'aliplayer(appv=1.1.3(1)&av=7.2.0&os=iOS)'],
-    ['Chrome（黑名单）', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0'],
+  head('③ CDN 拉流 UA / Referer 对照（优先用 ② 现取的实时地址）');
+  const liveOk = live.status >= 200 && live.status < 400 && live.url;
+  const testUrl = liveOk ? live.url : CDN_TEST;
+  const APP_REFERER = 'https://api.chinaaudiovisual.cn/';
+  if (!liveOk) line('  ⚠ ② 现取失败，回退到构建期旧地址（auth_key 多半已过期，对照仅供参考）');
+  for (const [label, ua, ref] of [
+    ['VLC+官方Referer', core.SAFE_UA, APP_REFERER],
+    ['aliplayer+官方Referer', 'aliplayer(appv=1.1.3(1)&av=7.2.0&os=iOS)', APP_REFERER],
+    ['Chrome+官方Referer', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0', APP_REFERER],
+    ['白名单UA+无Referer', core.SAFE_UA, ''],
   ]) {
-    const r = await getText(CDN_TEST, { headers: { 'User-Agent': ua } });
+    const h = { 'User-Agent': ua };
+    if (ref) h['Referer'] = ref;
+    const r = await getText(testUrl, { headers: h });
     const acl = /UA ACL|blacklist/i.test(r.txt);
-    line(`  ${label.padEnd(22)} HTTP ${String(r.status).padEnd(4)} ${acl ? '← 命中 UA 黑名单' : (r.status === 403 ? '← 403（此旧地址 auth_key 已过期）' : '')}`);
+    const tag = acl ? '← 命中 UA 黑名单'
+      : (r.status === 403 ? '← 403（缺官方 Referer / 防盗链 / auth_key 过期）' : '');
+    line(`  ${label.padEnd(24)} HTTP ${String(r.status).padEnd(4)} ${tag}`);
   }
-  line('  说明：旧地址 UA 对了也 403 是因为 auth_key 过期；UA 黑名单只影响最后一跳，救不了现取。');
+  line('  说明：4K/地方台 CDN 的 m3u8 与分片都要带官方 Referer（见 docs/20）；UA 黑名单只影响 gehua 系最后一跳。');
 
   head('结论');
   line('· 点播正常 = VOD 纯本地签名、零网络，任何出口都可用。');
