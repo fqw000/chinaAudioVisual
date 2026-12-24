@@ -1,26 +1,40 @@
 name: 定时刷新播放列表 (out/)
 
 # 目的：CDN 鉴权参数都有时效（腾讯云 CSS txTime 签发 +1h、gehua auth_key 约 2h、
-#       点播 B.9 现签 auth_key TTL 4h），定时重跑巡检并覆盖 out/ 保证认证信息新鲜。
-# 注：12-24 起点播 CDN 强制 auth_key URL 鉴权，裸 ?sign= 一律 403；探针 --export 默认
-#     经 /storage/video/<vid>.mp4 现取 302 换取服务端现签地址，直接产出全量可播列表。
-#     因此每小时两次刷新同时承担「重新现签」职责（TTL 4h，间隔 30min 足够）；
-#     --no-refresh-vod 可退回过滤模式。根因见 docs/16、现取通道见 docs/18、分类实测见 docs/15。
+#       点播 B.9 现签 auth_key TTL 4h），定时刷新保证认证信息新鲜。
+# 分层（2026-12-24 实测驱动）：全量 --export 一次约 100 分钟采集 + 数十分钟现取，
+#       根本追不上 4h TTL；而 streamUrl 格式基本固定，高频刷新只需换认证部分。
+#   ① 每小时两次『轻量认证刷新』：--auth-refresh out，以现有 out/ 为模板，
+#      只按 videoId 经 B.9 302 换点播 URL 的 auth_key，不采集、不播放校验、不需 token，几分钟完成；
+#      #EXTINF / 分组 / 台标 / 直播地址 / 说明 全部原样保留（见 docs/19）。
+#   ② 每周一次『全量重采』：--export out，补齐新增频道、剧集元数据，
+#      以及本地无法现签的直播第三方 CDN 认证（txSecret / k&t / 无认证）。
+#   ③ workflow_dispatch 可选 light/full；repository_dispatch 支持外部定时兜底。
+# 注：12-24 起点播 CDN 强制 auth_key URL 鉴权，裸 ?sign= 一律 403；根因见 docs/16、
+#     现取通道见 docs/18、分类实测见 docs/15、刷新分层见 docs/19。
 
 on:
   schedule:
-    # GitHub 官方明确：schedule 是「尽力而为」，高负载（尤其整点）会延迟甚至丢弃排队任务，
-    # 无法保证准时。原单点 '18 */2' 一旦被丢就得等 2 小时，且实测多为手动触发。
-    # 修复：每小时 2 个错峰时间点（第 11、41 分，均避开整点高峰），命中率大幅提升；
-    # 两点间隔 30 分钟 > 单次运行时长（约 20 分钟），不会因 concurrency 大量排队。
-    # cron 为 UTC：11/41 分对应北京时间 08:11/08:41 起每小时两次。
+    # GitHub 官方明确：schedule 是「尽力而为」，高负载（尤其整点）会延迟甚至丢弃排队任务。
+    # 每小时 2 个错峰时间点（第 11、41 分，避开整点高峰）跑轻量刷新，
+    # 单次几分钟，间隔 30 分钟远大于运行时长，不会因 concurrency 排队。
+    # cron 为 UTC：11/41 分对应北京时间每小时的 11/41 分（+8 后仍为同一分钟值）。
     - cron: '11 * * * *'
     - cron: '41 * * * *'
-  workflow_dispatch: # 允许在 Actions 页面手动触发（改完脚本后可立即验证）
-  # 外部定时兜底：GitHub 自带 schedule 不可靠，可用 cron-job.org 等外部服务每 30 分钟
-  # POST 一次 repository_dispatch 来稳定触发（见 docs/12 外部兜底章节）。
+    # 每周日 03:23 UTC（北京时间 11:23）全量重采，避开整点高峰
+    - cron: '23 3 * * 0'
+  workflow_dispatch: # 允许在 Actions 页面手动触发并指定模式
+    inputs:
+      mode:
+        description: '刷新模式：light=轻量认证刷新（默认），full=全量重采'
+        required: false
+        default: 'light'
+        type: choice
+        options: [light, full]
+  # 外部定时兜底：GitHub 自带 schedule 不可靠，可用 cron-job.org 等外部服务
+  # POST repository_dispatch 稳定触发；带 -full 后缀的类型走全量（见 docs/12）。
   repository_dispatch:
-    types: [refresh-playlists]
+    types: [refresh-playlists, refresh-playlists-full]
 
 # 用仓库内置 GITHUB_TOKEN 提交，不要把个人 PAT 写进仓库或 workflow。
 permissions:
@@ -33,8 +47,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # 采集约 20 分钟 + 点播现取约 4 分钟（1 万条 / 8 并发），留足余量
-    timeout-minutes: 40
+    # 全量实测约 100 分钟采集 + 数十分钟现取，留足余量；轻量刷新通常几分钟
+    timeout-minutes: 180
     steps:
       - name: 检出仓库
         uses: actions/checkout@v4
@@ -44,20 +58,36 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 运行巡检并导出播放列表
-        # 脚本内部自行 POST getVisitor 现取 token、现签 sign、现取带 auth_key 的直播直链，
-        # 并在导出前按 videoId 经 B.9 现取 302 换点播 auth_key（默认开启，见 docs/18）。
-        # --quiet 只打错误与汇总，避免日志里出现完整 curl/token（日志虽私有也不留痕）。
+      - name: 判定刷新模式
+        id: mode
+        run: |
+          m=light
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "23 3 * * 0" ]; then m=full; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "full" ]; then m=full; fi
+          if [ "${{ github.event_name }}" = "repository_dispatch" ] && [ "${{ github.event.action }}" = "refresh-playlists-full" ]; then m=full; fi
+          echo "mode=$m" >> "$GITHUB_OUTPUT"
+          echo "本次刷新模式：$m（event=${{ github.event_name }}）"
+
+      - name: 轻量认证刷新 / 全量导出
+        # --quiet 只压 LOG.row 的正常回显，避免日志里出现完整 curl/token；
+        # --auth-refresh 的汇总用 console.log 直出，--quiet 下依然可见。
         # 失败时不让 workflow 直接终止——保留上一次的 out/，下一步据此决定是否提交。
         continue-on-error: true
         run: |
           set -o pipefail
-          node src/cnav-probe.js --export out --quiet 2>&1 | tee /tmp/export.log
+          if [ "${{ steps.mode.outputs.mode }}" = "full" ]; then
+            echo "::group::全量重采 --export"
+            node src/cnav-probe.js --export out --quiet 2>&1 | tee /tmp/export.log
+          else
+            echo "::group::轻量认证刷新 --auth-refresh"
+            node src/cnav-probe.js --auth-refresh out --quiet 2>&1 | tee /tmp/export.log
+          fi
           echo "EXIT=${PIPESTATUS[0]}"
-          grep -E '播放列表已导出|网络请求总计|自检结论' /tmp/export.log || true
+          grep -E '轻量刷新完成|播放列表已导出|网络请求总计|自检结论|预计失效时间|警告' /tmp/export.log || true
 
       - name: 校验产物完整性
-        # 至少要有 live.m3u8 且非空，才允许提交；防止异常时把空文件/半截文件提交上去。
+        # 至少 6 个产物非空，且点播 auth_key 覆盖率达标，才允许提交；
+        # 防异常时把空文件 / 半截文件 / 现取大面积失败的残缺列表提交上去。
         id: verify
         run: |
           ok=1
@@ -65,7 +95,17 @@ jobs:
             if [ ! -s "out/$f" ]; then echo "缺少或空文件: out/$f"; ok=0; fi
           done
           if [ "$ok" = "1" ]; then
-            echo "校验通过：$(grep -c '^http' out/live.m3u8) 直播 / $(grep -c '^http' out/vod.m3u8) 影视（其中带 auth_key $(grep -c 'auth_key=' out/vod.m3u8) 条）"
+            vod_total=$(grep -c '^http' out/vod.m3u8 || true)
+            # 只数 URL 行，别把文件头注释里的 auth_key= 说明算进去
+            vod_auth=$(grep '^http' out/vod.m3u8 | grep -c 'auth_key=' || true)
+            echo "校验：$(grep -c '^http' out/live.m3u8) 直播 / $vod_total 影视（其中带 auth_key $vod_auth 条）"
+            # 现取大面积失败（云机房 IP 被 B.9 拦等）时不提交，保留上次 out/
+            if [ "$vod_auth" -lt $((vod_total * 8 / 10)) ]; then
+              echo "auth_key 覆盖率不足 80%（$vod_auth/$vod_total），疑似现取失败，保留上次 out/"
+              ok=0
+            fi
+          fi
+          if [ "$ok" = "1" ]; then
             echo "valid=true" >> "$GITHUB_OUTPUT"
           else
             echo "校验失败：保留上次 out/，本次不提交"
@@ -73,7 +113,7 @@ jobs:
           fi
 
       - name: 同步 README 产物状态表
-        # 从新导出的 out/ 文件头解析条数/生成时间/预计失效时间，重写 README 的 STATUS 区块。
+        # 从 out/ 文件头解析条数/生成时间/预计失效时间，重写 README 的 STATUS 区块。
         # 只改 <!-- STATUS:START --> ... <!-- STATUS:END --> 之间，不动其他内容。
         if: steps.verify.outputs.valid == 'true'
         run: python3 src/update_readme_status.py
@@ -89,6 +129,6 @@ jobs:
           fi
           git add out/ README.md
           TS="$(date -u '+%Y-%m-%d %H:%M UTC')"
-          git commit -m "chore: 定时刷新播放列表与状态表 ($TS)" || exit 0
+          git commit -m "chore: 刷新播放列表与状态表 ($TS) [${{ steps.mode.outputs.mode }}]" || exit 0
           git push
-          echo "已推送更新：$TS"
+          echo "已推送更新：$TS（${{ steps.mode.outputs.mode }}）"

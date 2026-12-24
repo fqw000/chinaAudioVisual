@@ -282,7 +282,9 @@ node src/cnav-probe.js --export out
 
 **直播一律导出完整 m3u8，不再导出 ts 分片**：`storage/geHuaLive?code=xxx` 带 sign 请求头会 302 跳到完整 CDN m3u8（`auth_key` 内嵌 URL），脚本记录 `masterUrl` 供导出；播放器拉它自己取最新分片，不会因 HLS 窗口滚动而 404。
 
-**文件头时效 + UA 验证**：每个列表头部写 `生成时间` 与 `预计失效时间`（剔除陈旧/超长异常值后取主流最早者）；`live.m3u8` 头部另写明 UA 限制、已验证可播/被拒 UA 清单与 aptv 配置方法。**自动续期**：`.github/workflows/update-playlists.yml` 每 2 小时定时重跑并提交。
+**文件头时效 + UA 验证**：每个列表头部写 `生成时间` 与 `预计失效时间`（剔除陈旧/超长异常值后取主流最早者）；`live.m3u8` 头部另写明 UA 限制、已验证可播/被拒 UA 清单与 aptv 配置方法。**自动续期**：`.github/workflows/update-playlists.yml` 每小时 11/41 分两次错峰跑**轻量认证刷新**
+（`--auth-refresh`，只换 `auth_key`，几分钟）并提交，每周日一次**全量重采** `--export`；
+刷新分层见 [docs/19](19-刷新分层与轻量认证刷新.md)。
 
 **限制**（详见 [02 · §5 CDN 防盗链](02-认证体系-从分析到实现.md) 与 [05 · 直播 403 诊断](05-直播403诊断与App抓包协作.md)）：
 1. **时效**：auth_key / sign 过期返回 403，重跑 `--export`（或等 workflow）。

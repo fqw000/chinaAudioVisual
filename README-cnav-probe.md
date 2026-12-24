@@ -399,7 +399,7 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | gehua `auth_key` | 首字段 =**请求时刻 +1800s**（2026-12-17 复测），量级 ≈ +2h；每次现取新签 | 别把首字段当到期时刻（遇 403 为准）；详见 `docs/15 §3.3` |
 | 腾讯云 `txTime` | 十六进制**到期时刻**，实测 = 签发 +1h | 勿套 +2h；每次 API 响应现签 |
 | VOD `sign` | ⚠️ **12-17 实测不校验 `time`、3 天后仍 206，但 12-24 已被服务端变更推翻**：点播 CDN 现强制 `auth_key`，无 `auth_key` 的 `?sign=` 一律 403 | 不要再按「sign 时效」排查；先读 `x-tengine-error`，见 `docs/16` |
-| 点播 B.9 现签 `auth_key`（12-24 起） | **A 型 `<到期时刻>-0-0-<md5>`**，首字段就是到期时刻，TTL **14400s = 4h**；项目本地 `sign` 现签即可换取，无需 CDN 私钥 | `--export` 默认自动现取并写入全量可播列表；每 <4h 重跑一次（workflow 每 30min），见 `docs/18` |
+| 点播 B.9 现签 `auth_key`（12-24 起） | **A 型 `<到期时刻>-0-0-<md5>`**，首字段就是到期时刻，TTL **14400s = 4h**；项目本地 `sign` 现签即可换取，无需 CDN 私钥 | `--export` 默认自动现取并写入全量可播列表；高频刷新用 `--auth-refresh` 只换认证（每 <4h，workflow 每 30min），见 `docs/18`、`docs/19` |
 
 `✘ 不可签发` 且响应是 `HTTP 200 / code:0 / success:false / data="错误"` → **按出口 IP 计数建号、触发限流**，不是 sign 错。处置：换 4G/Wi-Fi、`--token` 指定、或 `--token-from-har`。
 
@@ -471,7 +471,8 @@ python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out /tmp/vod-auth.m3
 ```
 
 全量实测：10088/10088 成功（8 并发 251.9s），抽样 5/5 `206 / x-oss-cdn-auth: success`；探针内建版按
-`videoId` 去重后请求数约为逐行版的 1/3。TTL 4h，故 workflow 每小时两次刷新同时承担重新现签。
+`videoId` 去重后请求数约为逐行版的 1/3。TTL 4h，高频刷新因此不必全量重采：
+`--auth-refresh out` 以现有列表为模板，9678 个 videoId 现取零失败、**61.7 秒**完成（见 §8.2、`docs/19`）。
 根因见 `docs/16`、现取通道与证据链见 `docs/18`。
 
 #### 只导出直播 / 只导出点播
@@ -521,7 +522,28 @@ node src/upgrade-live-format.js /tmp/live-copy.m3u8   # 指定文件
 
 ### 8.2 定时刷新与当前产物状态（结合仓库最新文件）
 
-`.github/workflows/update-playlists.yml` 里实际执行的就是 `node src/cnav-probe.js --export out --quiet`（**内含 B.9 点播现取**，见 §8.1），随后校验 6 个文件非空并打印带 `auth_key` 的条数才提交，并用 `src/update_readme_status.py` 刷新 README 状态表。因点播 `auth_key` TTL 4h，30min 的刷新间隔同时承担「重新现签」；`timeout-minutes: 40` 覆盖采集（约 20min）+ 现取（约 4min）。本地 workflow 已把 cron 从 `18 */2 * * *` 改成**每小时两个错峰点**（`11 * * * *` / `41 * * * *`，UTC；避开整点高峰），并加 `workflow_dispatch` 与 `repository_dispatch` 外部兜底——GitHub `schedule` 是「尽力而为」，高负载会延迟或丢弃排队任务，cron 只能降低概率；**远程分支若仍是旧 cron，就还是每 2 小时一次且常需手动触发**，这也是 `docs/13` 里「定时触发仍未生效」的根因。
+`.github/workflows/update-playlists.yml` 采用**两层刷新**（2026-12-24 起，见 `docs/19`）：
+
+| 模式 | 触发 | 命令 | 说明 |
+| --- | --- | --- | --- |
+| 轻量认证刷新 `light` | 每小时 11/41 分（UTC，错峰） | `node src/cnav-probe.js --auth-refresh out --quiet` | 以现有 `out/` 为模板，只按 `videoId` 经 B.9 302 换点播 URL 的 `auth_key`；不采集、不播放校验、不需 token，全量 9678 个 id 实测 **61.7s** |
+| 全量重采 `full` | 每周日 03:23 UTC | `node src/cnav-probe.js --export out --quiet` | 完整采集 + 播放校验 + 导出 6 产物（内含 B.9 现取，见 §8.1），约 100+ 分钟 |
+
+`workflow_dispatch` 可用 `mode=light|full` 手动指定，`repository_dispatch` 的
+`refresh-playlists` / `refresh-playlists-full` 分别对应两层；`timeout-minutes: 180` 给全量留足余量
+（旧版 40 分钟覆盖不了实测 99.6 分钟采集）。随后校验 6 个产物非空**且点播 `auth_key` 覆盖率 ≥80%**
+才提交（现取大面积失败时保留上次 `out/`），并用 `src/update_readme_status.py` 刷新 README 状态表。
+`--quiet` 会压掉 `LOG.ok`，因此 `--auth-refresh` 的汇总改用 `console.log` 直出，静默模式下依然可见。
+
+> **为什么不全量跑**：全量 `--export` 实测约 99.6 分钟采集 + 数十分钟现取，
+> 追不上 1~4 小时的认证 TTL；且本地播放校验的 403 有相当比例是 UA / 出口 IP 误报
+> （官方客户端同频道正常），全量导出只保留 `phase=play && ok=true` 的直播频道，
+> 209 个频道最终只剩 68 条。`--auth-refresh` 不跑播放校验、**完全不动 `live.m3u8`**，
+> 因此不会继续误杀频道；新增频道与直播第三方 CDN 认证（`txSecret` 等本地无法现签）交给每周全量补齐。
+
+cron 从 `18 */2 * * *` 改成每小时两个错峰点（`11 * * * *` / `41 * * * *`，UTC；避开整点高峰），
+并加 `workflow_dispatch` 与 `repository_dispatch` 外部兜底——GitHub `schedule` 是「尽力而为」，
+高负载会延迟或丢弃排队任务，cron 只能降低概率；这也是 `docs/13` 里「定时触发仍未生效」的根因。
 
 当前仓库 `out/` 快照：`live.m3u8` 约 57 条且 CCTV 全无（现取失败被丢弃）、`vod.m3u8` 约 10090 条；完整基线应是 132 条直播（CCTV 12）。频道注册表 `out/live-channels.json` 记 194 个频道（45 个 `geHuaLive` + 149 直链），全部带 `code` 与台标。这些是 `docs/13` 的结论，不是探针机制问题。
 

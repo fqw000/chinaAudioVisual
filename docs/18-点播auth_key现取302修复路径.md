@@ -160,8 +160,11 @@ python3 tools/diagnose-vod-auth.py --playlist /tmp/vod/vod.m3u8 --sample 5
 失败条目保留原地址便于重试，头部追加「现取刷新时间 / 成功率 / 档位 / TTL≈4h」说明。
 
 **必须定时刷新**：`auth_key` 过期时刻 = 现取时刻 + 4h，过期后 403。
-`.github/workflows/update-playlists.yml` 每小时 11/41 分跑两次，因探针导出已含现取，**无需新增步骤**，
-每次刷新即重新现签（4h TTL 对 30min 间隔有充足余量）；校验步骤会打印带 `auth_key` 的条数。
+`.github/workflows/update-playlists.yml` 每小时 11/41 分跑两次**轻量认证刷新**
+`--auth-refresh out`（只按 `videoId` 换 URL 的 `auth_key`，全量 9678 个 id 实测 61.7s），
+每周日跑一次全量 `--export`；两条路径都含 B.9 现取，**无需新增步骤**
+（4h TTL 对 30min 间隔有充足余量）。校验步骤会打印带 `auth_key` 的条数并要求覆盖率 ≥80%。
+刷新分层依据与实测见 `docs/19`。
 
 ---
 
@@ -184,10 +187,12 @@ python3 tools/diagnose-vod-auth.py --playlist /tmp/vod/vod.m3u8 --sample 5
 ## 7. 仍待观察（非阻塞）
 
 1. **GitHub Actions 云机房出口 IP** 能否稳定访问 B.9（`sign` 头必需，可能与 `/storage/geHuaLive` 一样有 WAF 路径+IP 策略）。
-   本地沙箱 IP 全量 10088 条零失败；workflow 已接入现取并在校验步骤打印带 `auth_key` 的条数，首次云端运行后即可确认。
-   若 IP 被拦，探针会过滤残余裸地址导致产物条数骤降，workflow 的「至少非空」校验仍会保留上一次 `out/`。
+   本地沙箱 IP 全量 10088 条零失败、`--auth-refresh` 9678/9678 零失败；但 12-24 本地全量日志曾出现
+   **现取失败 2579 个 videoId**。现由 workflow 的 `auth_key` 覆盖率 ≥80% 闸门兜底：
+   失败率过高就不提交、保留上次 `out/`，等下次轻量刷新或每周全量重试。详见 `docs/19 §5`。
 2. ~~`?definition=HD` 是否对所有资源都有对应转码档~~ → 全量 10088 条 HD 现取 100% 成功，已确认。
 3. TTL 是否恒为 14400s（多次现取实测均为 +4.00h；图片/分片为 +1800s）。探针 `expiryOf()` 按 A 型直接取首字段，
    即使 TTL 调整也会跟随响应里的到期时刻，无需改代码。
-4. 4h TTL 与刷新的配合已由 workflow 每小时两次覆盖；若连续失败 >4h 产物会过期，
-   可用 `python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5` 做人工/CI 校验。
+4. 4h TTL 与刷新的配合已由 workflow 每小时两次轻量认证刷新覆盖（每周一次全量重采）；
+   若连续失败 >4h 产物会过期，可用 `python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5`
+   做人工/CI 校验；分层设计见 `docs/19`。

@@ -37,6 +37,7 @@
  *   node src/cnav-probe.js --play-ua app --boards 总台频道        # 复现真实 WebView 的 403
  *   --导出（测试一律写 /tmp，勿覆盖 out/）--
  *   node src/cnav-probe.js --export out --quiet                   # 与 Actions 一致，默认 6 产物
+ *   node src/cnav-probe.js --auth-refresh out --quiet             # 轻量认证刷新（高频，几分钟）
  *   node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod    # 只导点播，跳过拉流
  *   node src/cnav-probe.js --boards 总台频道,卫视频道 --export-only live --export /tmp/live
  *
@@ -47,6 +48,9 @@
  *   --no-refresh-vod            关闭现取，回退到只保留 API 自带 auth_key 的过滤模式
  *   --refresh-definition/-workers/-limit  现取档位(HD)/并发(8)/上限(0=全部)
  *   --keep-unsigned-vod          现取关闭或失败时仍保留裸地址（调试用，默认过滤）
+ *   --auth-refresh [dir]        轻量认证刷新：以现有 out/ 为模板只换点播 URL 的 auth_key，
+ *                               不采集/不播放校验/不需 token，几分钟完成；与每周一次 --export 配合
+ *   --auth-refresh-timeout <ms>  轻量刷新单次现取超时（默认 15000）
  *   --no-play / --live-sample <n> / --play-ua <preset> / --boards <name,...>
  *   CNAV_EPG_URL / CNAV_PLAYER_UA  覆盖导出头部的 EPG 与 UA（--help 与 README-cnav-probe.md §8.1）
  *
@@ -66,6 +70,9 @@
  *                 sign=signFile('<videoId>.mp4') 头 → 302 到服务端现签 auth_key 地址（TTL 4h），
  *                 项目本地现签即可、无需 CDN 私钥；按 videoId 去重并发换取后重写导出 URL，
  *                 于是 --export 直接产出全量可播列表。见 docs/18；独立工具 tools/refresh-vod-auth.py。
+ *   刷新分层（2026-12-24）：全量 --export 实测约 100 分钟采集 + 数十分钟现取，远追不上 4h TTL；
+ *                 故高频刷新改走 --auth-refresh（只给现有 out/ 换 auth_key，几分钟），
+ *                 每周一次 --export 负责补齐新增频道、剧集元数据与直播第三方 CDN 认证。见 docs/19。
  *
  * 直播 403 的根因（2026-12-11 修正）
  *   geHuaLive 返回的 m3u8 里，分片路径本身带逗号：ipcdn,CCTV1SD_1200K/299/499/857.ts
@@ -2364,6 +2371,7 @@ function parseArgs(argv) {
     play: true, json: '', curlOut: '', exportDir: '', exportOnly: 'all', verbose: false, debug: false, full: false, color: true,
     quiet: false, brief: false, noCache: false, har: '', timeout: 20000, retries: 3,
     keepUnsignedVod: false, refreshVod: true, refreshDefinition: 'HD', refreshWorkers: 8, refreshLimit: 0,
+    authRefresh: '', authRefreshTimeout: 15000,
     delay: 150, section: [1, 2, 3], all: false, help: false, selftest: false,
     playLimit: 40, epSample: 2, playMode: 'cohort', cohortN: 2, cohortRetry: 1, liveMode: 'full', liveSample: 0, playUA: UA, playUAName: 'probe', verifyOnly: false, probeIssue: true, curl: true,
   };
@@ -2416,6 +2424,8 @@ function parseArgs(argv) {
       }
       case '--refresh-workers': a.refreshWorkers = Math.max(1, num() ?? 8); break;
       case '--refresh-limit': a.refreshLimit = Math.max(0, num() ?? 0); break;
+      case '--auth-refresh': a.authRefresh = str() || 'out'; break;
+      case '--auth-refresh-timeout': a.authRefreshTimeout = Math.max(1000, num() ?? 15000); break;
       case '--no-curl': a.curl = false; break;
       case '--verbose': a.verbose = true; break;
       case '--debug': case '-d': a.debug = true; a.verbose = true; break;
@@ -2812,13 +2822,14 @@ async function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
       ...(refreshStat ? [
         '# 本文件地址已由探针经 B.9 /storage/video/<vid>.mp4 现取 302 换取服务端现签 auth_key：',
         `#   现取 ${refreshStat.ok}/${refreshStat.tried} 个 videoId 成功 · 重写 ${refreshStat.replaced} 条 · ${refreshStat.definition} 档 · ${(refreshStat.ms / 1000).toFixed(1)}s`,
-        `#   auth_key 首字段是【到期时刻】，TTL ${VOD_AUTH_TTL_SEC / 3600}h；过期后重跑 --export 即可重新现取。`,
+        `#   auth_key 首字段是【到期时刻】，TTL ${VOD_AUTH_TTL_SEC / 3600}h；日常刷新用 --auth-refresh out（几分钟，docs/19），每周一次 --export 全量重采。`,
       ] : [
         '# 本文件只包含 API 在 playURL 中直接下发 auth_key 的地址（可播；--no-refresh-vod 关闭了现取）。',
       ]),
       `#   残余无 auth_key 的裸地址已过滤 ${unsignedDropped} 条（加 --keep-unsigned-vod 可保留旧行为）。`,
       '# 判定与排障：python3 tools/diagnose-vod-auth.py <URL>；详见 docs/16。',
-      '# 现取通道、参数与证据链：docs/18；独立批量工具 tools/refresh-vod-auth.py（关现取时才需要）。',
+      '# 现取通道与证据链：docs/18；高频轻量认证刷新 --auth-refresh 见 docs/19；',
+      '#   独立批量工具 tools/refresh-vod-auth.py 用于单条复核 / 调试（日常刷新优先 --auth-refresh）。',
       '# ──────────────────────────────────────────────────',
     ] : [
       '# ── 播放验证 ──────────────────────────────────────',
@@ -2979,7 +2990,8 @@ async function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
     ]),
     '',
     'VLC / mpv / PotPlayer 直接打开即可。若 403：先跑 tools/diagnose-vod-auth.py 读响应头，别只看「预计失效时间」。',
-    `重新生成： node src/cnav-probe.js <原巡检参数> --export out${only === 'all' ? '' : ` --export-only ${only}`}`,
+    '日常刷新（只换认证，几分钟，docs/19）： node src/cnav-probe.js --auth-refresh out',
+    `全量重采（每周一次）： node src/cnav-probe.js <原巡检参数> --export out${only === 'all' ? '' : ` --export-only ${only}`}`,
   ].join('\n');
   // 修正脚本名（保持与实际一致）
   fs.writeFileSync(path.join(dir, '说明.txt'), idx.replace('cnav-probe.js', 'cnav-probe.js') + '\n');
@@ -2997,6 +3009,141 @@ async function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
   return { live: L.length, vod: V.length, mirror: M.length, groups: gc.size, tv: tv.length, movie: movie.length, dir, generated,
     unsignedDropped, authMode: authMode.mode, refresh: refreshStat,
     expiry: { live: expLive.ms, vod: expVod.ms } };
+}
+
+/* ── 轻量认证刷新（--auth-refresh <dir>）────────────────────────────────────
+ * 背景：全量 --export 实测约 100 分钟采集 + 数十分钟 B.9 现取，而 B.9 现签
+ *       auth_key TTL 只有 4h，高频刷新根本跑不完；且本地播放校验的 403 多为
+ *       UA / 出口 IP 误报（官方客户端正常），不该因此重采或丢弃频道。
+ * 思路：以现有 out/ 产物为模板（streamUrl 格式基本固定），只把点播 URL 的
+ *       认证参数换成服务端现签的新 auth_key；其余行（#EXTINF / 分组 / 台标 /
+ *       直播地址 / 说明）原样保留；不采集、不播放校验、不依赖 API token。
+ * 依赖：resolveVodAuthKey() 用 signFile('<videoId>.mp4') 本地现签即可，
+ *       走 /storage/video/<vid>.mp4 的 302 拿服务端现签，无需 CDN 私钥。
+ * 边界：直播第三方 CDN（txSecret / k&t / 无认证）本地无法现签，保持原样，
+ *       由每周一次的 --export 全量重采负责更新。详见 docs/19。
+ */
+const AUTH_REFRESH_FILES = ['vod.m3u8', 'vod-tv.m3u8', 'vod-movie.m3u8'];
+/** 点播模板行：<协议+域名+32位videoId+路径> + 可选 query */
+const AUTH_REFRESH_URL_RE = /^(https?:\/\/vod\.chinaaudiovisual\.cn\/([0-9a-f]{32})\/[^?\s]+)(\?[^\s]*)?$/i;
+const utcStamp = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+
+async function authRefreshPlaylists(opt = {}) {
+  const dir = opt.dir || 'out';
+  const abs = path.resolve(dir);
+  const files = AUTH_REFRESH_FILES.filter((f) => fs.existsSync(path.join(abs, f)));
+  if (!files.length) {
+    console.error(`轻量刷新失败：${abs}/ 下没有 ${AUTH_REFRESH_FILES.join(' / ')}，请先跑一次 --export 全量生成模板`);
+    return { ok: false };
+  }
+
+  // 1) 读入模板，收集待刷新的 videoId（跨文件去重；同一份转码产物被多处引用）
+  const docs = files.map((f) => {
+    const lines = fs.readFileSync(path.join(abs, f), 'utf8').split(/\r?\n/);
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return { file: f, lines };
+  });
+  const vids = new Set();
+  let urlLines = 0;
+  for (const d of docs) {
+    for (const l of d.lines) {
+      const m = AUTH_REFRESH_URL_RE.exec(l.trim());
+      if (m) { vids.add(m[2]); urlLines += 1; }
+    }
+  }
+  let list = [...vids];
+  const total = list.length;
+  if (opt.limit) list = list.slice(0, opt.limit);
+  const t0 = Date.now();
+  console.log(`轻量认证刷新：${files.join(' / ')} · ${urlLines} 条点播地址 / ${total} 个 videoId` +
+    `（本次现取 ${list.length} 个 · ${opt.workers || 8} 并发 · ${opt.definition || 'HD'} 档）`);
+
+  // 2) 并发现取，只拿 302 Location 里的 auth_key（不跟随、不下载视频）
+  const newUrl = new Map();
+  let cur = 0, ok = 0, fail = 0;
+  const worker = async () => {
+    for (;;) {
+      const i = cur++;
+      if (i >= list.length) return;
+      const vid = list[i];
+      let loc = '';
+      for (let k = 0; k <= (opt.retries ?? 2) && !loc; k++) {
+        try {
+          loc = await resolveVodAuthKey(vid, {
+            definition: opt.definition || 'HD', timeout: opt.timeout || 15000,
+          });
+        } catch (_) { loc = ''; }
+        if (!loc && k < (opt.retries ?? 2)) await sleep(300 * (k + 1));
+      }
+      if (loc) { newUrl.set(vid, loc); ok += 1; } else fail += 1;
+    }
+  };
+  if (list.length) await Promise.all(Array.from({ length: Math.min(opt.workers || 8, list.length) }, worker));
+
+  // 3) 逐行只替换认证部分：路径一致时保留原 path 仅换 query，不一致时整条换成现签 URL
+  let rewritten = 0, pathChanged = 0, kept = 0;
+  const expires = [];
+  for (const d of docs) {
+    d.lines = d.lines.map((line) => {
+      const m = AUTH_REFRESH_URL_RE.exec(line.trim());
+      if (!m) return line;
+      const loc = newUrl.get(m[2]);
+      if (!loc) { kept += 1; return line; }
+      const em = /auth_key=(\d+)-/.exec(loc);
+      if (em) expires.push(Number(em[1]) * 1000);
+      let lu;
+      try { lu = new URL(loc); } catch (_) { kept += 1; return line; }
+      const ak = lu.searchParams.get('auth_key');
+      if (!ak) { kept += 1; return line; }
+      rewritten += 1;
+      // A 型 md5 与 URI 绑定：优先沿用模板原路径，只换 auth_key；现签路径不同时才整条替换
+      if (`${lu.origin}${lu.pathname}` === m[1]) return `${m[1]}?auth_key=${ak}`;
+      pathChanged += 1;
+      return `${lu.origin}${lu.pathname}?auth_key=${ak}`;
+    });
+  }
+
+  // 4) 重建文件头（旧模板头部可能残留「?sign= 无有效期」等过期口径），其余注释/结构不动
+  const now = new Date();
+  const expMs = expires.length ? Math.min(...expires) : 0;
+  const header = [
+    `# 生成时间: ${utcStamp(now)}`,
+    expMs
+      ? `# 预计失效时间: ${utcStamp(new Date(expMs))}  ← 取 B.9 现签 auth_key(A型，首字段即到期，TTL 4h) 的最早到期时刻`
+      : '# 预计失效时间: 未知（本次无成功现签，沿用模板地址可能已过期）',
+    '# 时效口径：auth_key=<到期时刻>-0-0-<md5> 为 B.9 现签 A 型，首字段就是到期时刻，TTL 实测 4h；',
+    '#   gehua B 型 auth_key 首字段才是签发时刻（约 +2h）；两种口径不可混用，见 docs/15 与 docs/18。',
+    '# 刷新方式：--auth-refresh 轻量认证刷新，只换 URL 的 auth_key，分组 / 台标 / #EXTINF 等元数据保持原样',
+    '# 过期表现：CDN 返回 403（x-tengine-error: denied by req auth: invalid md5hash / no url arg auth_key）；',
+    '#   届时重跑 node src/cnav-probe.js --auth-refresh out 即可，无需全量重采（每周一次 --export 负责补齐）',
+  ];
+  let headTouched = 0;
+  for (const d of docs) {
+    // 注释块止于第一条「数据行」；#EXTGRP/#EXTINF/#EXTVLCOPT 是标签不是注释，必须保留，
+    // 否则头部末尾紧挨着的第一个分组与节目名会被吞掉。
+    let end = d.lines.findIndex((l, i) => i > 0 && l &&
+      (!l.startsWith('#') || /^#EXT(GRP|INF|VLCOPT|M3U)/i.test(l)));
+    if (end < 0) end = d.lines.length;
+    const title = d.lines.slice(0, end).find((l) => l.startsWith('# 中国视听'))
+      || '# 中国视听 · 影视点播（按剧名/栏目分组）';
+    d.lines = [d.lines[0] || '#EXTM3U', title, ...header, ...d.lines.slice(end)];
+    headTouched += 1;
+  }
+
+  // 5) 原子写回：先写 .tmp 再 rename，避免中断留下半截文件
+  for (const d of docs) {
+    const p = path.join(abs, d.file), tmp = p + '.tmp';
+    fs.writeFileSync(tmp, d.lines.join('\n') + '\n');
+    fs.renameSync(tmp, p);
+  }
+
+  // 6) 汇总用 console.log 直出：--quiet 只压 LOG.row，保证轻量刷新始终可见
+  console.log(`轻量刷新完成：现签 ${ok}/${list.length} 个 videoId（失败 ${fail}）· 重写 ${rewritten} 条地址` +
+    `（路径变更 ${pathChanged}）· 保留原状 ${kept} 条 · 重写 ${headTouched} 个文件头 · 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  if (expMs) console.log(`最早到期：${utcStamp(new Date(expMs))} UTC（TTL 4h）`);
+  console.log(`产物：${files.map((f) => path.join(abs, f)).join(' / ')}`);
+  if (fail) console.log(`警告：${fail} 个 videoId 现取失败，对应地址保留原 auth_key（可能已过期）；下次 --export 全量重采可补齐`);
+  return { ok: ok > 0, okVids: ok, failVids: fail, rewritten, pathChanged, kept, files, expires: expMs };
 }
 
 function usage() {
@@ -3074,6 +3221,13 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
   --keep-unsigned-vod  关闭/失败现取时仍保留无 auth_key 的裸地址（必 403，仅供调试对比）
                        导出前探测：1 个 Range: bytes=0-1 读 x-tengine-error，详见 docs/16
                        现取通道与证据链见 docs/18；独立批量工具 tools/refresh-vod-auth.py
+
+轻量认证刷新（高频刷新用 · 不采集、不播放校验、不需 token，几分钟完成）
+  --auth-refresh [dir] 以现有 out/ 为模板，只替换点播 URL 的 auth_key，默认目录 out
+                       保留 #EXTINF / 分组 / 台标 / 直播地址 / 说明，重写文件头时间与失效口径
+                       直播第三方 CDN（txSecret / k&t）本地无法现签，保持原样等每周全量重采
+  --auth-refresh-timeout <ms>  单次现取超时，默认 15000；--refresh-definition/-workers/-limit 通用
+                       典型：每小时两次 --auth-refresh，每周一次 --export 全量重采，见 docs/19
   --no-curl            日志里不打印 curl
   --no-color           关闭 ANSI 颜色
 
@@ -3101,6 +3255,8 @@ ${paint('中国视听 · 接口 & 播放链路自检（审计日志版）', C.bo
   node src/cnav-probe.js --boards 总台频道 --channel CCTV-1综合   # 只测单个直播频道（按名称）
   node src/cnav-probe.js --boards 总台频道 --channel 27748 -d    # 只测单个直播频道（按 code）
   node src/cnav-probe.js --export out --quiet                    # 与 Actions 一致（默认矩阵，6 产物）
+  node src/cnav-probe.js --auth-refresh out --quiet              # 轻量认证刷新：只换 auth_key，几分钟
+  node src/cnav-probe.js --auth-refresh out --refresh-limit 20   # 轻量刷新冒烟（只现取 20 个 videoId）
   node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod   # 只导点播，跳过全部拉流（自动现取）
   node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-limit 20  # 现取冒烟
   node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --no-refresh-vod   # 关现取，看过滤结果
@@ -3115,6 +3271,15 @@ async function main() {
   if (a.help) { usage(); return 0; }
   if (a.selftest) return selftest() ? 0 : 1;
   if (a.quiet) LOG.level = 1;
+  // 轻量认证刷新是独立快路径：不签发 token、不采集、不播放校验，只给现有 out/ 换 auth_key
+  if (a.authRefresh) {
+    if (a.exportDir) LOG.warn('--auth-refresh 与 --export 同时指定，以轻量刷新为准（跳过全量采集）');
+    const st = await authRefreshPlaylists({
+      dir: a.authRefresh, definition: a.refreshDefinition, workers: a.refreshWorkers,
+      limit: a.refreshLimit, timeout: a.authRefreshTimeout, retries: 2,
+    });
+    return st.ok ? 0 : 1;
+  }
   LOG.debugMode = !!(a.debug || a.verbose);
   LOG.audit = !a.brief;
   LOG.full = !!a.full;

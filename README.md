@@ -31,9 +31,10 @@ china-audiovisual-protocol/
 │   ├── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
 │   ├── 16-点播403根因与CDN鉴权变更.md ★out/ 点播 403 的根因、证据链、修复与判定工具
 │   ├── 17-App真实拉流抓包复核-2026-12-24.md ★API 响应层统计、形态 A 落库字段、私钥反推（结论已被 18 部分修正）
-│   └── 18-点播auth_key现取302修复路径.md ★★B.9 现取 302 恢复全量可播列表、TTL 4h、definition 档位
+│   ├── 18-点播auth_key现取302修复路径.md ★★B.9 现取 302 恢复全量可播列表、TTL 4h、definition 档位
+│   └── 19-刷新分层与轻量认证刷新.md ★★高频只换 auth_key（几分钟）+ 每周全量重采的分层依据与实测
 ├── .github/workflows/
-│   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
+│   └── update-playlists.yml       每小时 2 个错峰点轻量刷新 + 每周日全量重采 + 外部兜底（见 docs/12、docs/19）
 ├── src/                           核心实现（可运行代码）
 │   ├── cnav-probe.js              主自检脚本（零依赖，Node 18+）；--export 按 IPTV 规范导出直播 m3u8
 │   ├── upgrade-live-format.js     离线把已有 live.m3u8 升级为 IPTV 规范（tvg-*/请求头注释，秒级）
@@ -128,7 +129,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | `out/live.m3u8` | 57 条直播 | 2026-12-24 08:47:51 | 2026-12-24 09:10:46 | ⏳ 见文件头时效，过期重导 |
 | `out/vod.m3u8` | 8490 条（含分组） | 2026-12-24 08:47:51 | 2026-12-24 12:34:18 | ⏳ 见文件头时效，过期重导 |
 
-> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），裸 `?sign=` 一律 403；探针 `--export` 已默认经 B.9 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h），因此每次定时刷新同时完成重新现签，无需额外步骤；`--no-refresh-vod` 才回退到过滤模式。 判定用 `tools/diagnose-vod-auth.py`，独立批量工具 `tools/refresh-vod-auth.py`；详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)、[docs/18](docs/18-点播auth_key现取302修复路径.md)。
+> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 更新：**每小时 11/41 分两次错峰跑轻量认证刷新**（`--auth-refresh`，只换 URL 的 `auth_key`，几分钟），**每周日 03:23 UTC 跑一次全量 `--export` 重采**；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），裸 `?sign=` 一律 403；B.9 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h）已内建在 `--export` 与 `--auth-refresh` 两条路径，高频刷新无需额外步骤；`--no-refresh-vod` 才回退到过滤模式。 判定用 `tools/diagnose-vod-auth.py`，独立批量工具 `tools/refresh-vod-auth.py`；详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)、[docs/18](docs/18-点播auth_key现取302修复路径.md)、[docs/19](docs/19-刷新分层与轻量认证刷新.md)。
 <!-- STATUS:END -->
 
 > ⚠️ **2026-12-24 点播 403 变更**：`vod.chinaaudiovisual.cn` 已启用阿里云 CDN/OSS 的 `auth_key` URL 鉴权，
@@ -142,7 +143,11 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 > `auth_key=<到期>-0-0-<md5>`（A 型，TTL 4h），**无需 CDN 私钥、无需额外命令**，直接产出全量可播列表。
 > 参数 `--refresh-definition LD|SD|HD`（默认 HD）、`--refresh-workers`（默认 8）、`--refresh-limit`（冒烟）、
 > `--no-refresh-vod`（回退到只过滤裸地址）；产物头部与 `说明.txt` 写入现取成功率与过期时刻。
-> workflow 每小时两次刷新即自动重新现签；独立批量工具 `tools/refresh-vod-auth.py` 可就地换签已有 m3u8。
+> **刷新分层（见 [docs/19](docs/19-刷新分层与轻量认证刷新.md)）**：高频刷新不必全量重采——
+> `node src/cnav-probe.js --auth-refresh out` 以现有 `out/` 为模板只换 URL 的 `auth_key`
+> （全量 9678 个 videoId 实测 **61.7 秒**、零失败），workflow 每小时两次跑的就是它；
+> 每周日一次 `--export` 全量重采补齐新增频道、剧集元数据与直播第三方 CDN 认证。
+> 独立批量工具 `tools/refresh-vod-auth.py` 亦可就地换签已有 m3u8。
 
 | 文件 | 内容 | URL 形态 / 分组 |
 | --- | --- | --- |
@@ -156,7 +161,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 - **直播一律导出完整 m3u8，绝不再导出单个 `.ts` 分片**：`storage/geHuaLive` 带 sign 请求头会 302 到完整 CDN m3u8 直链，脚本记下该最终直链（`masterUrl`），不会因 HLS 窗口滚动而 404。
 - **影视全量 + 分组**：从采集阶段 `api` 记录的 `addrs[]` 汇总（约 1 万条），用服务端原生元数据 `kind`/`group`/栏目名分组——电视剧按剧名（多集合并），电影与纪录片等按所属栏目。分组写成标准 `#EXTGRP:`，IPTVChecker 导出 CSV 的 `Group Name` 列会据此显示分组（不再是 `Unknown Group`）。
 - **文件头写明时效 + UA 验证**：`生成时间` + `预计失效时间`；`live.m3u8` 头部另写明 UA 限制、已验证可播 UA、被拒 UA 与 aptv/IPTVChecker 配置方法（测试时先看文件头）。直播 `auth_key`(B 型 +2h)/`txTime` 可精确解析；点播现行地址是 B.9 现签 **A 型 `auth_key=<到期>-0-0-<md5>`，TTL 4h**，首字段即到期时刻，`expiryOf()` 按型分别折算（分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)、[docs/18 §2](docs/18-点播auth_key现取302修复路径.md)）。
-- **自动续期 + 自动现取**：`.github/workflows/update-playlists.yml` 每小时 11/41 分两次错峰定时重跑并提交；`--export` 内含 B.9 点播现取，故每次刷新同时重新现签（TTL 4h），无需额外步骤。也可在 Actions 页面手动触发或用 `repository_dispatch` 外部兜底。
+- **自动续期 + 刷新分层**：`.github/workflows/update-playlists.yml` 每小时 11/41 分两次错峰跑**轻量认证刷新** `--auth-refresh`（只换 `auth_key`，几分钟），每周日 03:23 UTC 跑一次**全量重采** `--export`（内含 B.9 点播现取）；点播 `auth_key` TTL 4h，30min 的刷新间隔有充足余量。校验步骤要求 `auth_key` 覆盖率 ≥80%，否则保留上次 `out/` 不提交。可在 Actions 页面用 `mode=light|full` 手动触发或用 `repository_dispatch` 外部兜底。详见 [docs/19](docs/19-刷新分层与轻量认证刷新.md)。
 
 > ⚠️ **直播 UA 限制（已实证解决）**：gehua CDN 用 Tengine UA **子串黑名单**（大小写不敏感）——UA 含 `mozilla`/`chrome`/`lavf`/`go-http-client`/`tivimate` 任一子串即 403，其余放行。实测 28 个 UA：**21 可用**（aliplayer 任意变体、VLC、mpv、PotPlayer、curl、wget、ffmpeg/ffprobe 不含 Lavf、nPlayer、IJKPlayer、okhttp、java、python-requests、Dalvik、空 UA…），7 被拒（浏览器、`Lavf/`、Go-http-client、TiviMate、ExoPlayer）。**用户已在 aptv 配置 UA 后成功播放**。推荐配置值（App 抓包原值，200）：`aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`，或直接填 `VLC/3.0.20`。限制规则在 CDN 服务端、不在 APK；APK 里是阿里云播放器 SDK 拼出的 aliplayer UA。详见 [docs/05-直播403诊断与App抓包协作.md](docs/05-直播403诊断与App抓包协作.md)。
 
@@ -174,7 +179,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 **出口 IP 实测结论**：以荷兰阿姆斯特丹云出口（AS139341）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口可达，云端 addon 可行；CDN 直链的跨境探测失败属测试通道假象（HTTP→HTTPS 升级 / Cloudflare 源站策略），且 addon 本就不从自己出口拉流，不构成障碍。两个边界：`getVisitor` 按出口 IP 限流（故运行期不签号）、播放器需配可用 UA。若自建云出口仍被拒，可**本地部署**或改用 **nuvio provider**（现签逻辑放用户侧）。完整方法与判读见 [docs/07](docs/07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](stremio/README.md)。
 
-**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每小时 11/41 分两次刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；腾讯云 CSS 4K 频道签发 +1h（生成时约剩 40 分钟）、gehua 约 2h，vod 的 +6h 只是保守标注（12-17 实测无时效，见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）；**该 VOD 结论已被 12-24 的 CDN `auth_key` 鉴权变更推翻，见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)**。**当前快照见 out/ 下文件头。**
+**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准；每小时两次轻量刷新只换认证，每周日全量重采才改条数，见 [docs/19](docs/19-刷新分层与轻量认证刷新.md)）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；腾讯云 CSS 4K 频道签发 +1h（生成时约剩 40 分钟）、gehua 约 2h，vod 的 +6h 只是保守标注（12-17 实测无时效，见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）；**该 VOD 结论已被 12-24 的 CDN `auth_key` 鉴权变更推翻，见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)**。**当前快照见 out/ 下文件头。**
 
 ### 依赖
 
@@ -239,6 +244,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 17. **[17 · 点播 403 根因与 CDN 鉴权变更](docs/16-点播403根因与CDN鉴权变更.md)** —— ★`no url arg auth_key` 的证据链、影响范围、A 型私钥不可伪造、导出前探测；修复路径见 19，附 `tools/diagnose-vod-auth.py`。
 18. **[18 · App 真实拉流抓包复核](docs/17-App真实拉流抓包复核-2026-12-24.md)** —— iOS App API 层响应统计、形态 A 落库字段与私钥反推；「无换取链路」结论已被 19 修正；附 `tools/analyze-har-auth.py`。
 19. **[19 · 点播 auth_key 现取 302 修复路径](docs/18-点播auth_key现取302修复路径.md)** —— ★★播放器抓包证明存量内容可播；B.9 现取 302 通道、两种 `auth_key` 形态、TTL 4h / LD·SD·HD 档位；**修复已内建进 `cnav-probe.js --export` 与 workflow**，`tools/refresh-vod-auth.py` 为独立批量工具。
+20. **[20 · 刷新分层与轻量认证刷新](docs/19-刷新分层与轻量认证刷新.md)** —— ★★「streamUrl 格式固定、高频只需更新认证」的落地方案：全量 `--export` 实测约 100 分钟 vs `--auth-refresh` 全量 9678 个 videoId 仅 **61.7 秒**；403 归因（34 条 `no url arg auth_key`、41 条 UA/出口 IP 误报）、209 频道被误杀到 68 条、workflow 分层调度与 80% 覆盖率闸门。
 
 ---
 

@@ -85,7 +85,12 @@ GitHub Docs《Events that trigger workflows》原文：
    - 命中率大幅提升：某点被丢，另一补上；
    - 两点间隔 30 分钟 > 单次运行时长（约 20 分钟），不会因 `concurrency`（`cancel-in-progress: false`）大量排队。
    - 均避开整点高峰。
-2. **新增 `repository_dispatch` 触发器**（`types: [refresh-playlists]`）：作为外部定时兜底入口。
+2. **新增 `repository_dispatch` 触发器**：`types: [refresh-playlists, refresh-playlists-full]`，
+   前者走轻量认证刷新、后者走全量重采，作为外部定时兜底入口。
+3. **刷新分层（2026-12-24）**：`11`/`41` 两个错峰点现跑 `--auth-refresh out`（只换 `auth_key`，几分钟，
+   全量 9678 个 videoId 实测 61.7s），每周日 `23 3 * * 0` 跑一次 `--export` 全量重采；
+   `workflow_dispatch` 可用 `mode=light|full` 手动指定，`timeout-minutes` 提到 180 给全量留余量。
+   详见 [docs/19](19-刷新分层与轻量认证刷新.md)。
 
 ### 2.4 彻底可靠的兜底（可选，需你配置）
 
