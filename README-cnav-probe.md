@@ -307,11 +307,11 @@ App WebView 完整 UA               →  403
 node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 ```
 
-脚本遇到 403 时会自动对每个 host 做一次 probe/app 双 UA 对照，日志里打 `UA对 probe=200 app=403(UA ACL)`，并提示是否属于 UA 黑名单。4K 三家（btime / netapitest / gdtv）的 403 是空响应体、换 UA 也 403，属于另一类问题。
+脚本遇到 403 时会自动对每个 host 做一次 probe/app 双 UA 对照，日志里打 `UA对 probe=200 app=403(UA ACL)`，并提示是否属于 UA 黑名单；并新增 `Ref对` 去 Referer 对照（见 §5.4 ⑤）。4K 三家（btime / netapitest / gdtv）的 403 是空响应体、换 UA 也 403，真正根因是**漏带官方防盗链 `Referer`**（2026-12-24 定位，见 `docs/20`），不是 UA 黑名单。
 
-### 5.4 403 的三层根因（补充 · 别一律当「地址过期」）
+### 5.4 403 的五层根因（补充 · 别一律当「地址过期」）
 
-后续在 Stremio addon 与定时刷新链路里又定位出两层，判 403 时按顺序排除：
+后续在 Stremio addon、定时刷新链路与官方客户端抓包里又定位出几层，判 403 时按顺序排除：
 
 | 层 | 现象 | 根因 | 处置 |
 | -- | -- | -- | -- |
@@ -319,8 +319,9 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 | ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key`(B 型) 约 +2h / 腾讯云 `txTime` 签发 +1h / 点播 B.9 现签 `auth_key`(A 型) **TTL 4h** | 重跑 `--export`（点播会自动重新现取）；或用 addon 现签现取；分类实测见 `docs/15`、`docs/18 §2` |
 | ③ CDN UA | 403 错误页含 `denied by UA ACL = blacklist` | 见 §5.3 子串黑名单 | 换 `--play-ua vlc` / 播放器配 UA / 读 `#EXTVLCOPT:http-user-agent` |
 | ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key`；格式合法但签名错则是 `invalid md5hash` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可，A 型 md5 依赖 CDN 私钥无法本地伪造 | **修复已内建：`--export` 默认按 `videoId` 经 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h），直接产出全量可播列表**；不依赖 CDN 私钥。`--no-refresh-vod` 才回退到只过滤裸地址；判定用 `tools/diagnose-vod-auth.py`，独立工具 `tools/refresh-vod-auth.py`；见 `docs/16` / `docs/18` |
+| ⑤ 官方防盗链 Referer（12-24 定位，4K/地方台 403 主因） | 直播 m3u8 403 / 0B，`server: MC_VCLOUD_LIVE` 等，`txTime` 未过期、换 UA 无效 | 4K/地方台 CDN 的 m3u8 与 ts 分片只认 `Referer: https://api.chinaaudiovisual.cn/`；缺它必 403，与 UA / 出口 IP / 时效无关 | **修复已内建：`hdrFor()` 默认注入官方 Referer（带 `Ref对` 去 Referer 对照，按 host 记忆例外），`live.m3u8` 每条频道附 `#EXTVLCOPT:http-referrer`，addon `proxyHeaders` 同步注入**；实测东方 4K 403→200、重灾板块 403 归零；见 `docs/20` |
 
-一键诊断（三层一次跑完，零外部依赖）：
+一键诊断（零外部依赖）：
 
 ```bash
 node stremio/diagnose-live.js 92430      # 默认 code=92430（天津卫视），可换任意频道 code

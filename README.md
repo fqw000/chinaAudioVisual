@@ -238,13 +238,13 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 11. **[11 · 多清晰度流说明](docs/11-多清晰度流说明.md)** —— 直播单码率（无多档）+ 点播 LD/SD/HD 全档返回（HD 在前）+ 采集/注入流程。
 12. **[12 · 直播 M3U8 规范与 Action 定时触发](docs/12-直播M3U8规范与Action定时触发.md)** —— IPTV m3u8（x-tvg-url/tvg-id/tvg-logo/group-title）+ 请求头注释 + GitHub schedule 延迟/丢弃根因与多点错峰/外部 cron 兜底。
 13. **[13 · 直播频道缺失、负更新与定时触发排查](docs/13-直播频道缺失负更新与定时触发排查.md)** —— 45 个 geHuaLive 频道（含 CCTV）被静默丢弃的根因链、频道单调衰减、近期负更新清单、schedule 官方文档口径与实际触发间隔证据。
-14. **[14 · 本地测试指导说明](docs/14-本地测试指导说明.md)** —— ★从零网络自检到 20 分钟全量的六层测试梯度：全量 / 分批部分 / 单频道单列表 / 单功能分步（token、sign、现签、现取、UA）/ addon 端到端，含请求量估算、产物验收与 403 三层判读矩阵。
-15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 三层根因、认证时效、`--export` / `--export-only` 六产物与 IPTV 规范、定时刷新现状。
+14. **[14 · 本地测试指导说明](docs/14-本地测试指导说明.md)** —— ★从零网络自检到 20 分钟全量的六层测试梯度：全量 / 分批部分 / 单频道单列表 / 单功能分步（token、sign、现签、现取、UA）/ addon 端到端，含请求量估算、产物验收与 403 五层判读矩阵。
+15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 五层根因、认证时效、`--export` / `--export-only` 六产物、`--auth-refresh` 轻量刷新与 IPTV 规范、定时刷新现状。
 16. **[16 · 播放地址真实有效期与刷新机制](docs/15-播放地址真实有效期与刷新机制.md)** —— ★VOD sign 无时效（3 天前旧地址仍 206，此条已被 12-24 变更推翻）、腾讯云 CSS 签发 +1h、gehua 首字段 = 请求 +1800s、第三方直链不随更新刷新；回答「每一次更新都能重新刷新有效期吗」，附 `tools/analyze-ttl.py` 离线复核与现有标注偏差清单。
 17. **[17 · 点播 403 根因与 CDN 鉴权变更](docs/16-点播403根因与CDN鉴权变更.md)** —— ★`no url arg auth_key` 的证据链、影响范围、A 型私钥不可伪造、导出前探测；修复路径见 19，附 `tools/diagnose-vod-auth.py`。
 18. **[18 · App 真实拉流抓包复核](docs/17-App真实拉流抓包复核-2026-12-24.md)** —— iOS App API 层响应统计、形态 A 落库字段与私钥反推；「无换取链路」结论已被 19 修正；附 `tools/analyze-har-auth.py`。
 19. **[19 · 点播 auth_key 现取 302 修复路径](docs/18-点播auth_key现取302修复路径.md)** —— ★★播放器抓包证明存量内容可播；B.9 现取 302 通道、两种 `auth_key` 形态、TTL 4h / LD·SD·HD 档位；**修复已内建进 `cnav-probe.js --export` 与 workflow**，`tools/refresh-vod-auth.py` 为独立批量工具。
-20. **[20 · 刷新分层与轻量认证刷新](docs/19-刷新分层与轻量认证刷新.md)** —— ★★「streamUrl 格式固定、高频只需更新认证」的落地方案：全量 `--export` 实测约 100 分钟 vs `--auth-refresh` 全量 9678 个 videoId 仅 **61.7 秒**；403 归因（34 条 `no url arg auth_key`、41 条直播请求侧拒绝）、209 频道被误杀到 68 条、workflow 分层调度与 80% 覆盖率闸门。
+20. **[20 · 刷新分层与轻量认证刷新](docs/19-刷新分层与轻量认证刷新.md)** —— ★★「streamUrl 格式固定、高频只需更新认证」的落地方案：全量 `--export` 实测约 100 分钟 vs `--auth-refresh` 全量 9678 个 videoId 仅 **61.7 秒**；403 归因（34 条 `no url arg auth_key`、41 条直播主因缺官方 Referer，见 21）、209 频道被误杀到 68 条、workflow 分层调度与 80% 覆盖率闸门。
 21. **[21 · 直播 403 真正根因：官方防盗链 Referer](docs/20-直播403根因-官方Referer防盗链.md)** —— ★★定位「官方客户端正常、探针 403」的主因：4K/地方台 CDN 的 m3u8 与 ts 分片只认 `Referer: https://api.chinaaudiovisual.cn/`；单变量对照（无 Referer 403 / 官方 Referer 200）+ 探针校验、`#EXTVLCOPT:http-referrer` 导出、addon `proxyHeaders` 三处注入，东方 4K 实测 403→200。
 
 ---
