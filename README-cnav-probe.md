@@ -316,8 +316,9 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 | 层 | 现象 | 根因 | 处置 |
 | -- | -- | -- | -- |
 | ① API/WAF | `/storage/geHuaLive` 403，但**同域** `getVisitor` 200 | API/WAF 按「路径 + 出口 IP」策略拦截；云机房（腾讯云/阿里云）与海外 IP 常被拒 | 换大陆家宽/移动原生 IP 跑 `--export`；与播放器 UA 无关 |
-| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key` 约 +2h / 腾讯云 `txTime` 签发 +1h；**VOD 无时效**（别套 6h） | 重跑 `--export`；或用 addon 现签现取；分类实测见 `docs/15` |
+| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key` 约 +2h / 腾讯云 `txTime` 签发 +1h；**VOD 无时效**（12-17 实测，别套 6h） | 重跑 `--export`；或用 addon 现签现取；分类实测见 `docs/15` |
 | ③ CDN UA | 403 错误页含 `denied by UA ACL = blacklist` | 见 §5.3 子串黑名单 | 换 `--play-ua vlc` / 播放器配 UA / 读 `#EXTVLCOPT:http-user-agent` |
+| ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可 | **重跑 `--export` 无用**；探针导出前自动探测并过滤无 `auth_key` 的地址，判定用 `tools/diagnose-vod-auth.py`；详见 `docs/16` |
 
 一键诊断（三层一次跑完，零外部依赖）：
 
@@ -392,7 +393,7 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | API `sign` / `signFile` | 每请求现签；无时间窗，旧 sign 可重放 | 纯 AES 计算，零网络 |
 | gehua `auth_key` | 首字段 =**请求时刻 +1800s**（2026-12-17 复测），量级 ≈ +2h；每次现取新签 | 别把首字段当到期时刻（遇 403 为准）；详见 `docs/15 §3.3` |
 | 腾讯云 `txTime` | 十六进制**到期时刻**，实测 = 签发 +1h | 勿套 +2h；每次 API 响应现签 |
-| VOD `sign` | **实测不校验 `time`，无有效期**；文件头 +6h 只是保守标注 | addon 点播时现签；静态地址 3 天后仍 206（`docs/15 §3.1`） |
+| VOD `sign` | ⚠️ **12-17 实测不校验 `time`、3 天后仍 206，但 12-24 已被服务端变更推翻**：点播 CDN 现强制 `auth_key`，无 `auth_key` 的 `?sign=` 一律 403 | 不要再按「sign 时效」排查；先读 `x-tengine-error`，见 `docs/16` |
 
 `✘ 不可签发` 且响应是 `HTTP 200 / code:0 / success:false / data="错误"` → **按出口 IP 计数建号、触发限流**，不是 sign 错。处置：换 4G/Wi-Fi、`--token` 指定、或 `--token-from-har`。
 
@@ -502,7 +503,8 @@ token  = POST /web/user/getVisitor 下发的 Base64 串（44 字符，解码 32B
 - `getVisitor` 失败响应是 `{"code":0,"data":"错误","success":false}` —— `code:0` 但 `success:false`，只看 `code` 会误判成功。
 - 限流按出口 IP 计数建号；`sign` 无时间窗，旧 sign 可重放。
 - CDN 认证三套并存：`auth_key=<ts>-<rand>-<uid>-<md5>`（阿里/网宿系）、`txSecret&txTime`（腾讯云，`txTime` 是 hex 秒）、`sign=<AES>`（自家）。脚本会解码到期时间并标注「剩 N 分钟 / 已过期」。
-  **口径修正**：gehua `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h。`stremio/lib/cnav-core.js` 的 `expiryOf()` 按两套语义分别解析。VOD `?sign=` 实测不校验时效。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
+  **口径修正**：gehua `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h。`stremio/lib/cnav-core.js` 的 `expiryOf()` 按两套语义分别解析。
+  ⚠️ **2026-12-24 更正**：VOD `?sign=` 的「实测不校验时效」结论已被服务端变更推翻——`vod.chinaaudiovisual.cn` 启用 `auth_key` URL 鉴权后，缺 `auth_key` 的地址一律 403（`x-tengine-error: denied by req auth: no url arg auth_key`），详见 `docs/16-点播403根因与CDN鉴权变更.md`。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
 
 ---
 

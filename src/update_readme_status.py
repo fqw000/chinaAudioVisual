@@ -61,7 +61,11 @@ def build_block(live, vod):
         cell(live, "out/live.m3u8", "条直播"),
         cell(vod, "out/vod.m3u8", "条（含分组）"),
         "",
-        "> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；VOD `?sign=` 实测不校验时效（无有效期），文件头的 6 小时只是保守标注。上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；详见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。测试前先看文件头「预计失效时间」，403 即重跑 `--export`（或手动触发 workflow）。",
+        "> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。"
+        " 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。"
+        " ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），"
+        "旧的 `?sign=` 地址一律 403，重跑 `--export` 不会修好；判定用 `tools/diagnose-vod-auth.py`，"
+        "详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)。",
         "<!-- STATUS:END -->",
     ])
 

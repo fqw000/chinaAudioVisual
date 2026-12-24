@@ -28,7 +28,8 @@ china-audiovisual-protocol/
 │   ├── 12-直播M3U8规范与Action定时触发.md  IPTV 规范 + 请求头注释 + schedule 延迟/丢弃与外部兜底
 │   ├── 13-直播频道缺失负更新与定时触发排查.md  45 个 geHuaLive 频道被静默丢弃的根因链与排查证据
 │   ├── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
-│   └── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
+│   ├── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
+│   └── 16-点播403根因与CDN鉴权变更.md ★out/ 点播 403 的根因、证据链、修复与判定工具
 ├── .github/workflows/
 │   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
@@ -122,8 +123,15 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | `out/live.m3u8` | 59 条直播 | 2026-12-17 00:27:28 | 2026-12-17 01:07:18 | ⏳ 见文件头时效，过期重导 |
 | `out/vod.m3u8` | 10090 条（含分组） | 2026-12-17 00:27:28 | 2026-12-17 06:27:28 | ⏳ 见文件头时效，过期重导 |
 
-> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；VOD `?sign=` 实测不校验时效（无有效期），文件头的 6 小时只是保守标注。上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；详见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。测试前先看文件头「预计失效时间」，403 即重跑 `--export`（或手动触发 workflow）。
+> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），旧的 `?sign=` 地址一律 403，重跑 `--export` 不会修好；判定用 `tools/diagnose-vod-auth.py`，详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)。
 <!-- STATUS:END -->
+
+> ⚠️ **2026-12-24 点播 403 变更**：`vod.chinaaudiovisual.cn` 已启用阿里云 CDN/OSS 的 `auth_key` URL 鉴权，
+> 上表 10090 条 `?sign=` 地址现在会全部返回 `403 Forbidden / Powered by Tengine`
+> （响应头 `x-tengine-error: denied by req auth: no url arg auth_key`）。**重跑 `--export` 不会修好**，
+> 因为这不是时效问题；只有 API 直接下发 `auth_key` 的地址可播。判定用
+> `python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5`，
+> 探针已加入导出前自动探测与过滤。完整证据链见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)。
 
 | 文件 | 内容 | URL 形态 / 分组 |
 | --- | --- | --- |
@@ -145,7 +153,8 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 静态 `out/*.m3u8` 是快照、会过期；`stremio/` 下是**在用户点播那一刻现签/现取地址**的 addon，永不"过期"：
 
-- **影视**：addon 存无 sign 的 baseUrl，点播时用当前毫秒现算 `?sign=`（纯 AES，**零网络**）；
+- **影视**：addon 存无 sign 的 baseUrl，点播时用当前毫秒现算 `?sign=`（纯 AES，**零网络**）——
+  ⚠️ 2026-12-24 起该方式也受 CDN `auth_key` 鉴权影响，见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)；
 - **直播**：点播时现调 `/storage/geHuaLive?code=X` 拿带新 `auth_key` 的 CDN 直链，只访问 `api.chinaaudiovisual.cn`；
 - **拉流由播放器从用户自己的 IP 完成**，不经 addon。三个运行入口功能等价：本地 `addon.js` / Vercel `api/index.js` / Cloudflare Workers `cf-worker.js`，共用 `lib/handler.js`。
 
@@ -153,7 +162,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 
 **出口 IP 实测结论**：以荷兰阿姆斯特丹云出口（AS139341）为样本，`GET /dictionary/getList` 返回 `200 / code:0 / success:true`——API 域名对海外云出口可达，云端 addon 可行；CDN 直链的跨境探测失败属测试通道假象（HTTP→HTTPS 升级 / Cloudflare 源站策略），且 addon 本就不从自己出口拉流，不构成障碍。两个边界：`getVisitor` 按出口 IP 限流（故运行期不签号）、播放器需配可用 UA。若自建云出口仍被拒，可**本地部署**或改用 **nuvio provider**（现签逻辑放用户侧）。完整方法与判读见 [docs/07](docs/07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](stremio/README.md)。
 
-**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每小时 11/41 分两次刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；腾讯云 CSS 4K 频道签发 +1h（生成时约剩 40 分钟）、gehua 约 2h，vod 的 +6h 只是保守标注（实测无时效，见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）。**当前快照见 out/ 下文件头。**
+**全量导出基线**（具体条数以 `out/说明.txt` 与文件头为准，workflow 每小时 11/41 分两次刷新）：直播 `live.m3u8` 约 130 条（全部完整 m3u8、0 分片）；影视 `vod.m3u8` 约 1 万条按剧名/栏目分组。文件头标注生成时间与预计失效时间；腾讯云 CSS 4K 频道签发 +1h（生成时约剩 40 分钟）、gehua 约 2h，vod 的 +6h 只是保守标注（12-17 实测无时效，见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)）；**该 VOD 结论已被 12-24 的 CDN `auth_key` 鉴权变更推翻，见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)**。**当前快照见 out/ 下文件头。**
 
 ### 依赖
 
@@ -173,7 +182,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | 统一鉴权 | 请求头 `sign` = `Base64(AES-256-ECB("01234567890123450123456789012345", {"time","params","url"}))` |
 | token | `POST /web/user/getVisitor`（空 body）下发的 32B 随机串，44 位 base64，长期有效 |
 | sign 校验 | 无时间窗、不绑设备 → 可重放；`params` 需参数名升序 |
-| CDN 防盗链 | 三套并存：`auth_key`（阿里）、`txSecret/txTime`（腾讯）、自家 `sign` |
+| CDN 防盗链 | 三套并存：`auth_key`（阿里）、`txSecret/txTime`（腾讯）、自家 `sign`；⚠️ 12-24 起点播 CDN 已强制 `auth_key`（[docs/16](docs/16-点播403根因与CDN鉴权变更.md)） |
 | 403 两大坑 | gehua 分片路径的 `ipcdn,` 前缀被截；Tengine UA 黑名单（`Mozilla/5.0`/`Chrome/`） |
 
 > sign 算法已完整还原并被服务端 `code:0` 闭环验证；token 签发点已定案为 `getVisitor`。详见 [02-认证体系](docs/02-认证体系-从分析到实现.md)。

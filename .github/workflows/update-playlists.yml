@@ -2,7 +2,9 @@ name: 定时刷新播放列表 (out/)
 
 # 目的：CDN 鉴权参数有时效（腾讯云 CSS txTime 签发 +1h、gehua auth_key 约 2h），
 # 定时重跑巡检并覆盖 out/，保证列表里的认证信息始终是新鲜的，测试时不会因为过期而 403。
-# 注：VOD ?sign= 实测不校验时效（无有效期）；有效期的分类实测见 docs/15。
+# 注：VOD ?sign= 12-17 实测不校验时效，但 12-24 起点播 CDN 强制 auth_key URL 鉴权，
+#     无 auth_key 的地址一律 403（x-tengine-error: no url arg auth_key），刷新也不会变好；
+#     探针 --export 前会自动探测并过滤这些地址。有效期的分类实测见 docs/15，变更见 docs/16。
 
 on:
   schedule:
