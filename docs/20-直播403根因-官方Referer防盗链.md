@@ -28,6 +28,22 @@
 
 批量对照 200 条日志中的 m3u8（含过期样本）：加官方 Referer 后 8 条当场 403→200，覆盖东方 4K、深圳 4K、重庆（`lwhtest.cbgcloud.cn`）、宁夏黄河云（`hls.ningxiahuangheyun.com`）等多个 CDN；另有 2 条 `hlsplay.aodianyun.com`（奥点云）带 Referer 反被拒 → 说明需按 host 做例外。
 
+### 2.1 最小请求头 + 本地代理复核（彻底排除 UA / sign / 出口 IP）
+
+用户用官方客户端真实 curl 对同一条东方 4K 地址（`txSecret=1b9cdcab…&txTime=6B2D1984`，到期 21:09:24 CST）做了两组复核，均 `HTTP/1.1 200 OK`、`Content-Type: application/vnd.apple.mpegurl`、`Content-Length: 296`：
+
+1. **官方完整头**：`aliplayer(...)` UA + `x-device-id` + `version: 1.1.3` + `sign` + `accept-encoding: deflate, gzip --compressed` + `referer: https://api.chinaaudiovisual.cn/`。
+2. **最小请求头 + 本地代理**：仅 `Referer: https://api.chinaaudiovisual.cn/`（外加 `Host` / `Connection: close` / `Pragma` / `Cache-Control`），走 `--proxy http://localhost:9090`，同样 200。
+
+沙箱侧按同 URL、同出口 IP（`183.134.9.188`）、同分钟再做一次单变量复核：
+
+| 请求头 | 结果 |
+| --- | --- |
+| 仅 `Referer: https://api.chinaaudiovisual.cn/`（无 UA、无 sign、无 x-device-id） | **200 / 296B** `#EXTM3U` |
+| 无任何自定义头 | **403 / 0B** |
+
+**结论**：`aliplayer` UA、`x-device-id`、`version`、`sign`、出口 IP、代理全部不是必要条件，**防盗链 `Referer` 是唯一决定因素**。这也解释了为何用户本地官方客户端与走 `localhost:9090` 代理都能正常播放——两者都带了这一个 Referer，与出口 IP 白名单无关。
+
 ## 3. 落地改动
 
 | 位置 | 改动 |
