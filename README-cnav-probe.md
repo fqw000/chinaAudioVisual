@@ -318,13 +318,15 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 | ① API/WAF | `/storage/geHuaLive` 403，但**同域** `getVisitor` 200 | API/WAF 按「路径 + 出口 IP」策略拦截；云机房（腾讯云/阿里云）与海外 IP 常被拒 | 换大陆家宽/移动原生 IP 跑 `--export`；与播放器 UA 无关 |
 | ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key` 约 +2h / 腾讯云 `txTime` 签发 +1h；**VOD 无时效**（12-17 实测，别套 6h） | 重跑 `--export`；或用 addon 现签现取；分类实测见 `docs/15` |
 | ③ CDN UA | 403 错误页含 `denied by UA ACL = blacklist` | 见 §5.3 子串黑名单 | 换 `--play-ua vlc` / 播放器配 UA / 读 `#EXTVLCOPT:http-user-agent` |
-| ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可 | **重跑 `--export` 无用**；探针导出前自动探测并过滤无 `auth_key` 的地址，判定用 `tools/diagnose-vod-auth.py`；详见 `docs/16` |
+| ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key`；格式合法但签名错则是 `invalid md5hash` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可，A 型 md5 依赖 CDN 私钥无法本地补签 | **重跑 `--export` 无用**；探针导出前自动探测并过滤无 `auth_key` 的地址，判定用 `tools/diagnose-vod-auth.py`；App 抓包复核见 `docs/17` |
 
 一键诊断（三层一次跑完，零外部依赖）：
 
 ```bash
 node stremio/diagnose-live.js 92430      # 默认 code=92430（天津卫视），可换任意频道 code
 node src/live-channel-registry.js        # 194 频道注册表 + 缺失清单（含 45 个 geHuaLive 频道）
+python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5   # 第 ④ 层：点播 auth_key 判定
+python3 tools/analyze-har-auth.py <file.har> --urls                      # 离线复核 App 抓包里的签名下发
 ```
 
 `stremio/lib/cnav-core.js` 的 `liveStreamUrl()` 失败时返回结构化 `{status, from, reason, hint}`，明确区分 `API/WAF 拒绝(403)` 与 `CDN UA 黑名单(403)`，不再笼统报「地址可能过期」。详见 `docs/10`、`docs/13`、`docs/14`。

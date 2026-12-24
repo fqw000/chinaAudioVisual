@@ -55,6 +55,8 @@ def classify(status, h):
         return "OK", "可播；CDN 鉴权通过（x-oss-cdn-auth: %s）" % (ca or "无此头")
     if "no url arg auth_key" in te:
         return "NEED_AUTH_KEY", "CDN 已启用 auth_key URL 鉴权，URL 缺 auth_key；?sign= 本地现签不被认可"
+    if "invalid md5hash" in te:
+        return "BAD_MD5", "auth_key 格式合法但 md5 签名错误；A 型 md5 依赖 CDN 私钥，本地无法补签，需服务端重新签发"
     if "invalid url arg auth_key" in te:
         return "BAD_AUTH_KEY", "auth_key 存在但格式/签名不合法，需服务端重新签发"
     if "expired" in te.lower() or "out of date" in te.lower():
@@ -130,10 +132,17 @@ def main():
   · 不是 UA 黑名单、不是 auth_key 过期、不是出口 IP 白名单、不是 ?sign= 时效；
   · 只有 API 在 playURL 里直接下发 auth_key 的地址可播（响应头 x-oss-cdn-auth: success）；
   · 本地 AES 现签的 ?sign= 与 sign 请求头都不是 CDN 认可的凭证；
-  · 修复/排障见 docs/16-点播403根因与CDN鉴权变更.md；
+  · 修复/排障见 docs/16-点播403根因与CDN鉴权变更.md、docs/17-App真实拉流抓包复核-2026-12-24.md；
   · 重跑 --export 会自动探测并过滤无 auth_key 的裸地址，避免整表 403。
 """)
         return 2
+    if tally.get("BAD_MD5") or tally.get("BAD_AUTH_KEY"):
+        print("""
+结论：auth_key 存在但签名/格式不合法（invalid md5hash / invalid url arg auth_key）。
+  · A 型 md5 依赖 CDN 私钥，本地无法为存量裸地址补签；
+  · 只有 API 在 playURL 里直接下发的 auth_key 才有效，见 docs/16、docs/17。
+""")
+        return 3
     if tally.get("OK"):
         print("结论：抽样地址可播，CDN 未强制 auth_key（或已带合法 auth_key）。")
     return 0

@@ -1805,6 +1805,9 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
     if (/no url arg auth_key/i.test(tErr)) {
       note = `${note} ← CDN 已启用 auth_key URL 鉴权（x-tengine-error: ${tErr}）：`
         + `URL 缺 auth_key，本地 ?sign= 现签不被 CDN 认可，与 UA / 出口 IP / 时效均无关`;
+    } else if (/invalid md5hash/i.test(tErr)) {
+      note = `${note} ← auth_key 格式合法但 md5 签名不对（x-tengine-error: ${tErr}）：`
+        + `A 型 md5 依赖 CDN 私钥，本地无法补签，需服务端重新签发`;
     } else if (/invalid url arg auth_key/i.test(tErr)) {
       note = `${note} ← auth_key 格式/签名不合法（x-tengine-error: ${tErr}），需服务端重新签发`;
     } else if (/expired|timeout|out of date/i.test(tErr)) {
@@ -1828,6 +1831,9 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
           LOG.line(paint('        这是阿里云 CDN/OSS 的 URL 鉴权（A 型 auth_key=<ts>-<rand>-<uid>-<md5>），', C.yellow));
           LOG.line(paint('        本地 AES 现签的 ?sign= 与 sign 请求头都不是 CDN 认的凭证，必然 403。', C.yellow));
           LOG.line(paint('        只有 API 在 playURL 里直接下发 auth_key 的地址可播；详见 docs/16。', C.yellow));
+        } else if (/invalid md5hash/i.test(tErr)) {
+          LOG.line(paint('      403 判读：auth_key 格式对但 md5 错（invalid md5hash）——', C.yellow));
+          LOG.line(paint('        A 型 md5 依赖 CDN 私钥，本地无法补签；重跑 --export 也不会修好。详见 docs/16 / docs/17。', C.yellow));
         } else if (failHop === 0) {
           LOG.line(paint('      403 判读：m3u8 本身被拒，与分片路径无关', C.gray));
           LOG.line(paint('        ① 看上面 Auth 行：txTime / auth_key 是否已过期（已给出到期时刻与剩余）；', C.gray));

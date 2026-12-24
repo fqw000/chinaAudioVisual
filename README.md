@@ -29,7 +29,8 @@ china-audiovisual-protocol/
 │   ├── 13-直播频道缺失负更新与定时触发排查.md  45 个 geHuaLive 频道被静默丢弃的根因链与排查证据
 │   ├── 14-本地测试指导说明.md ★全量/分批/单频道单列表/单功能分步测试手册 + 403 判读矩阵
 │   ├── 15-播放地址真实有效期与刷新机制.md ★6 类地址有效期实测 + 每次更新是否重新签发 + 标注偏差清单
-│   └── 16-点播403根因与CDN鉴权变更.md ★out/ 点播 403 的根因、证据链、修复与判定工具
+│   ├── 16-点播403根因与CDN鉴权变更.md ★out/ 点播 403 的根因、证据链、修复与判定工具
+│   └── 17-App真实拉流抓包复核-2026-12-24.md ★App 无独立换取链路、auth_key 仅新上架落库、2160 组反推
 ├── .github/workflows/
 │   └── update-playlists.yml       每小时 2 个错峰点刷新 out/ + repository_dispatch 外部兜底（见 docs/12）
 ├── src/                           核心实现（可运行代码）
@@ -41,7 +42,9 @@ china-audiovisual-protocol/
 │   ├── cnav_token.py              token 缓存与管理
 │   └── update_readme_status.py    workflow 用：更新 README 状态表
 ├── tools/                         分析与验证工具
-│   └── analyze-ttl.py             离线解密 VOD sign / 解析 auth_key·txTime / 输出有效期分布（见 docs/15）
+│   ├── analyze-ttl.py             离线解密 VOD sign / 解析 auth_key·txTime / 输出有效期分布（见 docs/15）
+│   ├── diagnose-vod-auth.py       点播 403 / auth_key 鉴权判定：单 URL 或 --playlist 抽样（见 docs/16）
+│   └── analyze-har-auth.py        离线解析 HAR：aliVodInfo / playURL / auth_key 下发范围（见 docs/17）
 ├── stremio/                       Stremio addon：四模块 + 点播时现签地址
 │   ├── addon.js / api/index.js / cf-worker.js   本地 / Vercel / CF Workers 三个入口
 │   ├── lib/handler.js             ★共享四模块路由(catalog/search/meta/stream)
@@ -223,7 +226,9 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 13. **[13 · 直播频道缺失、负更新与定时触发排查](docs/13-直播频道缺失负更新与定时触发排查.md)** —— 45 个 geHuaLive 频道（含 CCTV）被静默丢弃的根因链、频道单调衰减、近期负更新清单、schedule 官方文档口径与实际触发间隔证据。
 14. **[14 · 本地测试指导说明](docs/14-本地测试指导说明.md)** —— ★从零网络自检到 20 分钟全量的六层测试梯度：全量 / 分批部分 / 单频道单列表 / 单功能分步（token、sign、现签、现取、UA）/ addon 端到端，含请求量估算、产物验收与 403 三层判读矩阵。
 15. **[README-cnav-probe · 探针机制与参数详解](README-cnav-probe.md)** —— `src/cnav-probe.js` 的完整机制说明：一条请求一条 curl、采集深度与 `--channel` 单频道最小集、播放校验与 403 三层根因、认证时效、`--export` / `--export-only` 六产物与 IPTV 规范、定时刷新现状。
-16. **[16 · 播放地址真实有效期与刷新机制](docs/15-播放地址真实有效期与刷新机制.md)** —— ★VOD sign 无时效（3 天前旧地址仍 206）、腾讯云 CSS 签发 +1h、gehua 首字段 = 请求 +1800s、第三方直链不随更新刷新；回答「每一次更新都能重新刷新有效期吗」，附 `tools/analyze-ttl.py` 离线复核与现有标注偏差清单。
+16. **[16 · 播放地址真实有效期与刷新机制](docs/15-播放地址真实有效期与刷新机制.md)** —— ★VOD sign 无时效（3 天前旧地址仍 206，此条已被 12-24 变更推翻）、腾讯云 CSS 签发 +1h、gehua 首字段 = 请求 +1800s、第三方直链不随更新刷新；回答「每一次更新都能重新刷新有效期吗」，附 `tools/analyze-ttl.py` 离线复核与现有标注偏差清单。
+17. **[17 · 点播 403 根因与 CDN 鉴权变更](docs/16-点播403根因与CDN鉴权变更.md)** —— ★`no url arg auth_key` 的证据链、影响范围、导出前自动探测与过滤，附 `tools/diagnose-vod-auth.py`。
+18. **[18 · App 真实拉流抓包复核](docs/17-App真实拉流抓包复核-2026-12-24.md)** —— iOS App 抓包证明 API 层无独立换取链路、`auth_key` 是落库字段且仅新上架资源带；附 `tools/analyze-har-auth.py` 离线分析器。
 
 ---
 
