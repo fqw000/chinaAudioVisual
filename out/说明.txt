@@ -1,14 +1,14 @@
 # 中国视听 · 本地播放列表（英文文件名，便于脚本处理）
-生成于 2026-12-24 08:47:51
+生成于 2026-12-24 13:45:18
 导出范围：直播 + 点播（--export-only all）
 
-- live.m3u8        直播频道 57 条（完整 m3u8 直链，可持续播放）
-  预计失效 2026-12-24 09:10:46 · 取本列表主流到期时刻的最早者（10/57 条有效；剔除 11 条陈旧/超长异常值）
-- vod.m3u8         影视全量 8490 条（#EXTGRP 按剧名/栏目分组，推荐用这个）
-  预计失效 2026-12-24 12:34:18 · 取本列表主流到期时刻的最早者（8488/8490 条有效；剔除 0 条陈旧/超长异常值）
-- vod-tv.m3u8      电视剧 4971 条（按剧名分组）
-- vod-movie.m3u8   电影与栏目 3519 条（按栏目分组）
-- groups.txt       分组清单（1172 组）
+- live.m3u8        直播频道 39 条（完整 m3u8 直链，可持续播放）
+  预计失效 2026-12-24 14:17:25 · 取本列表主流到期时刻的最早者（11/39 条有效；剔除 2 条陈旧/超长异常值）
+- vod.m3u8         影视全量 8505 条（#EXTGRP 按剧名/栏目分组，推荐用这个）
+  预计失效 2026-12-24 17:31:51 · 取本列表主流到期时刻的最早者（8503/8505 条有效；剔除 0 条陈旧/超长异常值）
+- vod-tv.m3u8      电视剧 4891 条（按剧名分组）
+- vod-movie.m3u8   电影与栏目 3614 条（按栏目分组）
+- groups.txt       分组清单（1166 组）
 
 分组说明：
 - 电视剧：从剧集清单的剧名归组，多集合并到同一剧名（EXTGRP:电视剧/剧名）；
@@ -34,13 +34,14 @@ UA 限制说明（直播 gehua 频道，已实测 28 个 UA）：
   裸地址响应头 x-tengine-error: denied by req auth: no url arg auth_key；
 - 旧的 docs/15「?sign= 无时效、可长期播放」结论已被服务端变更推翻：
   ?sign= 是本地 AES 现签，CDN 不认；API 下发的 playURL 绝大多数也是裸地址；
-- 本次探针已自动现取：8488/9676 个 videoId 成功，重写 8863 条
-  （HD 档，813.5s）；auth_key 首字段是到期时刻，TTL 4h。
+- 本次探针已自动现取：8503/9676 个 videoId 成功，重写 8872 条
+  （HD 档，807.9s）；auth_key 首字段是到期时刻，TTL 4h。
 - 到期后重跑 --export 会重新现取；workflow 每小时两次刷新可保持长期有效。
-- 本次探测：x-tengine-error: denied by req auth: no url arg auth_key；残余裸地址已过滤 1240 条；
+- 本次探测：x-tengine-error: denied by req auth: no url arg auth_key；残余裸地址已过滤 1231 条；
 - 复现判定：python3 tools/diagnose-vod-auth.py <URL>（读 x-tengine-error / x-oss-cdn-auth）；
 - 现取通道：GET /storage/video/<vid>.mp4 带 sign 头 → 302 现签 auth_key，项目本地现签即可、无需 CDN 私钥；
   独立批量工具 tools/refresh-vod-auth.py；服务端回滚后探测返回 2xx 自动恢复旧导出行为。
 
 VLC / mpv / PotPlayer 直接打开即可。若 403：先跑 tools/diagnose-vod-auth.py 读响应头，别只看「预计失效时间」。
-重新生成： node src/cnav-probe.js <原巡检参数> --export out
+日常刷新（只换认证，几分钟，docs/19）： node src/cnav-probe.js --auth-refresh out
+全量重采（每周一次）： node src/cnav-probe.js <原巡检参数> --export out
