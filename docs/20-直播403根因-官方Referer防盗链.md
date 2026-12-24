@@ -1,0 +1,56 @@
+# 20 · 直播 403 真正根因：官方防盗链 `Referer`（2026-12-24）
+
+> 结论先行：日志里「官方客户端正常、探针 403」的直播频道，**主因不是 UA 黑名单、不是出口 IP、也不是过期，而是漏带官方播放器的防盗链 `Referer: https://api.chinaaudiovisual.cn/`**。4K / 地方台 CDN 的 m3u8 与 ts 分片都只认这一个 Referer，不带必 403。已把该请求头注入探针校验、导出 `live.m3u8` 与 Stremio addon，实测东方卫视 4K 从 403 变 200（m3u8 296B + ts 分片 710KB）。
+
+## 1. 为什么之前判错
+
+`docs/19` 把这批 403 笼统归为「防盗链 / 路径 / 出口 IP / UA ACL」，并推测是 gehua Tengine UA 黑名单 + 云机房出口 IP ACL。`README-cnav-probe.md` 甚至记过「换 5 组 UA/Referer 仍 403」。这些都是**没测到正确的 Referer 值**导致的误判：
+
+- 官方客户端播放器（AliPlayer）拉流时带 `Referer: https://api.chinaaudiovisual.cn/`，而探针 `hdrFor()` 只带了 `User-Agent` 和自家域名的 `sign`，**从没带过 Referer**。
+- 抓包样本来自 `vod.chinaaudiovisual.cn_12-24-2026-14-48-49.har`（官方客户端真实请求），其 vod / 直播分片请求头含：
+  `User-Agent: aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)`、`Referer: https://api.chinaaudiovisual.cn/`、`X-Device-ID: …`、`version: 1.1.3`、`sign: …`。
+
+## 2. 单变量对照实验（同一 URL、同一时刻、只变 Referer）
+
+目标：`https://dfaudiovisual-pull.netapitest.com/smg/dtv4k08.m3u8?txSecret=…&txTime=6B2D1B1E`（东方卫视 4K，`txTime` 到期 21:16:14，未过期）。
+
+| 请求头 | m3u8 | 首片 ts |
+| --- | --- | --- |
+| 无 Referer（仅 `User-Agent: cnav-probe/2.0`） | **403 / 0B** | — |
+| `Referer: https://api.chinaaudiovisual.cn/` | **200 / 296B** `#EXTM3U` | **200 / 710828B** `video/MP2T` |
+| `Referer: https://api.chinaaudiovisual.cn`（无尾斜杠） | 200 | — |
+| `Referer: https://www.chinaaudiovisual.cn/` | 403 | — |
+| `Referer: https://example.com/` / 空 | 403 | — |
+| `User-Agent: aliplayer(...)` 单独（无 Referer） | 403 | — |
+| `User-Agent: Mozilla/…`（app UA）单独 | 403 | — |
+
+关键：**m3u8 与 ts 分片都要带官方 Referer**；换 UA 无效，只有 `api.chinaaudiovisual.cn` 这一个 Referer 放行。响应头 `server: MC_VCLOUD_LIVE`（网宿系直播 CDN），无 `x-tengine-error`、无 `denied by UA ACL`，因此既不是 Tengine UA 黑名单，也不是 auth_key 鉴权。
+
+批量对照 200 条日志中的 m3u8（含过期样本）：加官方 Referer 后 8 条当场 403→200，覆盖东方 4K、深圳 4K、重庆（`lwhtest.cbgcloud.cn`）、宁夏黄河云（`hls.ningxiahuangheyun.com`）等多个 CDN；另有 2 条 `hlsplay.aodianyun.com`（奥点云）带 Referer 反被拒 → 说明需按 host 做例外。
+
+## 3. 落地改动
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/cnav-probe.js` `APP_REFERER` | 新增常量 `https://api.chinaaudiovisual.cn/` |
+| `hdrFor(u)` | 默认注入 `Referer: APP_REFERER`；仅对实测「带 Referer 反被拒」的 host 省略 |
+| `checkPlay()` 403 分支 | 新增 `Ref对`：去 Referer 对照，命中则把 host 记入 `ctx.noRefererHosts`，下一次 attempt 自动重跑（保留完整 steps / masterUrl） |
+| `exportPlaylists()` | `live.m3u8` 每条频道前新增 `#EXTVLCOPT:http-referrer=https://api.chinaaudiovisual.cn/`，头部补播放器必读说明 |
+| `stremio/lib/handler.js` `behaviorHintsFor()` | `proxyHeaders.request` 在白名单 UA 之外同时注入 `Referer`，直播流经 Stremio streaming server 代理时带上 |
+| 403 判读文案 | 笼统归因改为「缺官方 Referer / 防盗链 / …」，并加 Ref对 判读指引 |
+
+## 4. 验证
+
+- 单条 `checkPlay` 端到端（vm 加载真实源码）：东方 4K `ok=true`（m3u8 200 + ts 200）、奥点云 `ok=true`。
+- 播放校验小矩阵：`live 5/5`；导出 `live.m3u8` 每条频道均带 `#EXTVLCOPT:http-referrer`。
+- 探针自检 `3/3`、Stremio addon 自检 `55/55` 全通过。
+
+## 5. 播放器端注意事项
+
+- VLC / IPTVChecker / aptv / Perfect Player 会自动读取 `#EXTVLCOPT:http-user-agent` 与 `#EXTVLCOPT:http-referrer`，通常无需手动设置。
+- 忽略该标签的播放器，需在设置里手动填 `User-Agent: VLC/3.0.20 LibVLC/3.0.20`（或 App 抓包 `aliplayer(...)` 原值）与 `HTTP Referrer: https://api.chinaaudiovisual.cn/`。
+- 少数 CDN（奥点云）带 Referer 反被拒，故不能全局强制注入；探针侧已按 host 例外，播放器端若遇到个别频道带 Referer 403，可单独去掉该频道的 Referer 标签。
+
+## 6. 与点播 403 的区别
+
+点播 `vod.chinaaudiovisual.cn` 的 403 是另一回事：CDN 强制 `auth_key` URL 鉴权（`x-tengine-error: denied by req auth: no url arg auth_key`），须经 B.9 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h），见 [docs/16](16-点播403根因与CDN鉴权变更.md)、[docs/18](18-点播auth_key现取302修复路径.md)。二者互不相关，不要混用处置方式。

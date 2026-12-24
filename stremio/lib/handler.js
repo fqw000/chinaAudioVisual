@@ -61,9 +61,14 @@ function behaviorHintsFor(url, opt = {}) {
   if (typeof forceWebReady === 'boolean') notWebReady = !forceWebReady;
   const hints = {};
   // 官方规范：使用 proxyHeaders 时必须同时 notWebReady:true
+  // 2026-12-24 实测：4K/地方台 CDN 的 m3u8 与 ts 分片都校验官方 Referer，
+  // 不带即 403（与 UA/IP/时效无关），故与白名单 UA 一并注入。
   if (proxyUA) {
     notWebReady = true;
-    hints.proxyHeaders = { request: { 'User-Agent': proxyUA } };
+    hints.proxyHeaders = { request: {
+      'User-Agent': proxyUA,
+      Referer: 'https://api.chinaaudiovisual.cn/',
+    } };
   }
   hints.notWebReady = notWebReady;
   return hints;

@@ -589,7 +589,7 @@ token  = POST /web/user/getVisitor 下发的 Base64 串（44 字符，解码 32B
 
 | CDN                                                             | 现象                              | 涉及                     |
 | --------------------------------------------------------------- | ------------------------------- | ---------------------- |
-| `visual-play.v.btime.com` / `dfaudiovisual-pull.netapitest.com` / `chinaaudiovisual.gdtv.cn` | m3u8 本身 403（`txTime` 未过期，换 5 组 UA/Referer 仍 403） | 北京/东方/广东卫视 4K      |
+| `visual-play.v.btime.com` / `dfaudiovisual-pull.netapitest.com` / `chinaaudiovisual.gdtv.cn` | m3u8 本身 403（`txTime` 未过期）——**2026-12-24 已定位：缺官方防盗链 `Referer: https://api.chinaaudiovisual.cn/`**，带上即 200（m3u8 与分片都要带）；探针/导出/addon 已注入，见 docs/20 | 北京/东方/广东卫视 4K      |
 | `livepull-vidchina.sztv.com.cn`                                 | m3u8 403，`txTime` 已过期 41 天     | 深圳卫视 4K（服务端地址未刷新）      |
 | `rmplive.hljtv.com`                                             | m3u8 404                        | 齐齐哈尔、大兴安岭              |
 | `hslive.hsnewsnet.com`                                          | 域名解析失败 ENOTFOUND               | 黄山新闻综合                 |

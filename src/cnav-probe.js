@@ -95,6 +95,11 @@ const KEY = Buffer.from('01234567890123450123456789012345', 'ascii');
 const API = 'https://api.chinaaudiovisual.cn';
 const APP_VER = '1.1.3';
 const UA = 'cnav-probe/2.0 (+node)';
+// 官方客户端播放器的防盗链 Referer（2026-12-24 抓包 + 实测确认）：
+// 4K / 地方台 CDN（东方/深圳/重庆/宁夏…）m3u8 与 ts 分片都只认这个 Referer，
+// 不带必 403（与 UA、出口 IP、txTime 是否过期都无关）。少数 CDN（如奥点云
+// hlsplay.aodianyun.com）带 Referer 反被拒，故按 host 做一次对照记忆。
+const APP_REFERER = 'https://api.chinaaudiovisual.cn/';
 
 // IPTV M3U8 导出：EPG 源与播放器请求头（可用环境变量覆盖，便于换 EPG / UA）
 // x-tvg-url 指向标准 XMLTV 节目单；置空则头部省略该属性。
@@ -1670,7 +1675,14 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
   const signOf = (u) => (/chinaaudiovisual\.cn/i.test(String(u)) ? signFile(baseName(u)) : '');
   const hdrFor = (u) => {
     const s = signOf(u);
-    return { ...(s ? { sign: s } : {}), 'User-Agent': ctx.playUA };
+    let host = '-';
+    try { host = new URL(u).host; } catch (_) { /* 忽略 */ }
+    // 默认带官方播放器 Referer（放行 4K/地方台防盗链）；仅对实测「带 Referer 反被拒」的 host 省略
+    return {
+      ...(s ? { sign: s } : {}),
+      'User-Agent': ctx.playUA,
+      ...(ctx.noRefererHosts.has(host) ? {} : { Referer: APP_REFERER }),
+    };
   };
   const pushStep = (st) => { st.id = 'S' + (steps.length + 1); steps.push(st); emitStep(st); };
 
@@ -1800,6 +1812,32 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
   const lastAuth = (steps.filter((x) => x.status === 403).pop() || {}).auth || '';
   let uaVerdict = '';
   if (!ok && status === 403) {
+    // Referer 对照：官方播放器 Referer 放行绝大多数 4K/地方台防盗链；
+    // 少数 CDN（如奥点云）带 Referer 反被拒，去 Referer 则 200 → 记入 host 黑名单，
+    // 下一次 attempt 的 hdrFor() 自动省略 Referer 重跑，保留完整 steps 与 masterUrl。
+    let refHost = '-';
+    try { refHost = new URL(lastFailUrl || t.url).host; } catch (_) { /* 忽略 */ }
+    const refUrl = lastFailUrl || t.url;
+    if (hdrFor(refUrl).Referer && !ctx.refererProbed.has(refHost)) {
+      ctx.refererProbed.add(refHost);
+      const noRef = { ...hdrFor(refUrl) };
+      delete noRef.Referer;
+      const rr = await httpGet(refUrl, noRef, {
+        timeout: ctx.timeout, echo: false, maxBytes: 4096,
+        cat: 'repair', purpose: `Referer 对照 · 去 Referer · ${refHost}`,
+      });
+      const refOk = rr.status === 200 || rr.status === 206;
+      if (LOG.blockOn) LOG.part('Ref对', `带官方Referer=403  去Referer=${rr.status}${refOk ? '（命中）' : ''}`, refOk ? C.green : C.yellow);
+      pushStep({
+        label: 'Ref', url: refUrl, status: rr.status, ms: rr.ms, size: rr.body.length,
+        ctype: hd(rr, 'content-type'), curl: rr.curl, auth: 'Referer: (无)',
+        extra: refOk ? '该 CDN 带 Referer 被拒，去 Referer 放行' : '',
+      });
+      if (refOk) {
+        ctx.noRefererHosts.add(refHost);
+        note += ` ← ${refHost} 带官方 Referer 被拒、去 Referer 放行`;
+      }
+    }
     // 每个 host 只做一次 UA 对照，避免几十个失败地址重复实验
     let host = '-';
     try { host = new URL(t.url).host; } catch (_) { /* 忽略 */ }
@@ -1839,7 +1877,7 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
     } else if (/expired|timeout|out of date/i.test(tErr)) {
       note = `${note} ← auth_key 已过期（x-tengine-error: ${tErr}），需重新现取`;
     } else {
-      note = (note + ` ← CDN 拒绝${/已过期/.test(lastAuth) ? '（认证已过期）' : '（防盗链 / 路径 / 出口 IP / UA ACL）'}`).trim();
+      note = (note + ` ← CDN 拒绝${/已过期/.test(lastAuth) ? '（认证已过期）' : '（缺官方 Referer / 防盗链 / 路径 / 出口 IP / UA ACL）'}`).trim();
     }
   }
   const ms = Date.now() - t0;
@@ -1865,8 +1903,10 @@ async function checkPlay(ctx, t, ctxItem, tries = 2) {
         } else if (failHop === 0) {
           LOG.line(paint('      403 判读：m3u8 本身被拒，与分片路径无关', C.gray));
           LOG.line(paint('        ① 看上面 Auth 行：txTime / auth_key 是否已过期（已给出到期时刻与剩余）；', C.gray));
-          LOG.line(paint('        ② 未过期仍 403 → 签名与流名不匹配 / 流已下线 / 出口 IP 白名单；', C.gray));
-          LOG.line(paint('        ③ 看本块 UA对 行：probe/app 双 UA 对照。若 probe=200、app=403(UA ACL)，', C.gray));
+          LOG.line(paint('        ② 未过期仍 403 → 先看 Ref对 行：4K/地方台 CDN 只认官方 Referer', C.gray));
+          LOG.line(paint(`           ${APP_REFERER}（m3u8 与分片都要带），不带必 403；本脚本已默认注入。`, C.gray));
+          LOG.line(paint('           若去 Referer 反而放行 → 该 host 已记入无 Referer 名单（如奥点云）。', C.gray));
+          LOG.line(paint('        ③ 再看本块 UA对 行：probe/app 双 UA 对照。若 probe=200、app=403(UA ACL)，', C.gray));
           LOG.line(paint('           就是 gehua CDN(Tengine) 的 UA 子串黑名单拒了 mozilla/chrome/lavf 等子串，', C.gray));
           LOG.line(paint('           与 auth_key、Referer 都无关；换 --play-ua probe/curl/vlc 即可复现。', C.gray));
         } else if (failHop > 0) {
@@ -2811,7 +2851,11 @@ async function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
       '#   VLC / IPTVChecker / aptv / Perfect Player 会自动读取该标签带 UA，通常无需再手动设置；',
       '#   若播放器忽略该标签，请在「设置 → User-Agent」手动填：VLC/3.0.20 LibVLC/3.0.20',
       '#       （或 App 抓包原值：aliplayer(appv=1.1.3(1)&av=7.2.0&os=iOS&ov=16.2&dm=iPhone15,3)）',
-      '# 鉴权：URL 内已含 auth_key/txTime/sign（有效期见头部「预计失效时间」），无需额外请求头；',
+      `# 还须带【官方防盗链 Referer】=${APP_REFERER}：4K/地方台 CDN（东方/深圳/重庆/宁夏…）`,
+      `#   的 m3u8 与 ts 分片都只认这个 Referer，不带必 403（与 UA / 出口 IP / 时效无关）。`,
+      `# 每条流已随附 #EXTVLCOPT:http-referrer=${APP_REFERER}；`,
+      '#   若播放器忽略该标签，请在「设置 → HTTP Referrer」手动填上述值（见 docs/10）。',
+      '# 鉴权：URL 内已含 auth_key/txTime/sign（有效期见头部「预计失效时间」）；',
       '#   过期表现 403，重跑 --export 生成新地址。详见 docs/05 与 docs/10。',
       '# ──────────────────────────────────────────────────',
     ] : (authMode.mode === 'auth_key' ? [
@@ -2890,8 +2934,9 @@ async function exportPlaylists(ctx, dir, only = 'all', opt = {}) {
     const display = x.short || x.title;
     const tvgName = display;
     const tvgId = x.tvgId || normName(display);
-    // 请求头：VLC 系播放器读取该标签自动带白名单 UA 过 CDN ACL
+    // 请求头：VLC 系播放器读取该标签自动带白名单 UA + 官方 Referer 过 CDN ACL/防盗链
     liveLines.push(`#EXTVLCOPT:http-user-agent=${PLAYER_UA}`);
+    liveLines.push(`#EXTVLCOPT:http-referrer=${APP_REFERER}`);
     liveLines.push(`#EXTINF:-1 tvg-id="${attr(tvgId)}" tvg-name="${attr(tvgName)}" tvg-logo="${attr(x.logo)}" group-title="${attr(group)}",${esc(display)}`);
     liveLines.push(x.url);
   });
@@ -3297,6 +3342,7 @@ async function main() {
     playMode: a.playMode, cohortN: a.cohortN, cohortRetry: a.cohortRetry,
     liveMode: a.liveMode, liveSample: a.liveSample,
     playUA: a.playUA, playUAName: a.playUAName, uaProbed: new Set(),
+    noRefererHosts: new Set(), refererProbed: new Set(),
     delay: a.delay, timeout: a.timeout, retries: a.retries, curlOut: [],
     async refreshToken({ silent = false } = {}) {
       this.token = await fetchVisitor(this, 4);
