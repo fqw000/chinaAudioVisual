@@ -1,14 +1,14 @@
 # 中国视听 · 本地播放列表（英文文件名，便于脚本处理）
-生成于 2026-12-24 04:05:04
+生成于 2026-12-24 08:47:51
 导出范围：直播 + 点播（--export-only all）
 
-- live.m3u8        直播频道 68 条（完整 m3u8 直链，可持续播放）
-  预计失效 2026-12-24 04:41:55 · 取本列表主流到期时刻的最早者（10/68 条有效；剔除 14 条陈旧/超长异常值）
-- vod.m3u8         影视全量 10101 条（#EXTGRP 按剧名/栏目分组，推荐用这个）
-  预计失效 2026-12-24 10:05:04 · VOD ?sign= 实测不校验 time（无有效期，见 docs/15）；此处按生成时刻 + 6 小时仅作保守提示
-- vod-tv.m3u8      电视剧 5967 条（按剧名分组）
-- vod-movie.m3u8   电影与栏目 4134 条（按栏目分组）
-- groups.txt       分组清单（1217 组）
+- live.m3u8        直播频道 57 条（完整 m3u8 直链，可持续播放）
+  预计失效 2026-12-24 09:10:46 · 取本列表主流到期时刻的最早者（10/57 条有效；剔除 11 条陈旧/超长异常值）
+- vod.m3u8         影视全量 8490 条（#EXTGRP 按剧名/栏目分组，推荐用这个）
+  预计失效 2026-12-24 12:34:18 · 取本列表主流到期时刻的最早者（8488/8490 条有效；剔除 0 条陈旧/超长异常值）
+- vod-tv.m3u8      电视剧 4971 条（按剧名分组）
+- vod-movie.m3u8   电影与栏目 3519 条（按栏目分组）
+- groups.txt       分组清单（1172 组）
 
 分组说明：
 - 电视剧：从剧集清单的剧名归组，多集合并到同一剧名（EXTGRP:电视剧/剧名）；
@@ -23,12 +23,24 @@ UA 限制说明（直播 gehua 频道，已实测 28 个 UA）：
 - App 抓包原值(可用)：aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)；
 - 用法：aptv/IPTVChecker → 设置 → User-Agent 填任一「可用 UA」即可播；vod 走阿里云 VOD 不受此限制；详见 docs/05。
 
-失效时间说明（2026-12-17 复核，完整实测见 docs/15）：
-- gehua auth_key 首字段不是到期时刻（实测 = 请求时刻 +1800s），量级约 +2h，每次现取新签；以遇 403 为准。
+失效时间说明（2026-12-24 复核，完整实测见 docs/15 / docs/18）：
+- auth_key 有两型：gehua/落库 B 型首字段是【签发时刻】（+2h 到期）；B.9 现签 A 型 <到期>-0-0-<md5>
+  首字段就是【到期时刻】（TTL 4h）。本文件点播地址属 A 型，expiryOf() 已按型分别折算。
 - 腾讯云 CSS 的 txTime 是 hex【到期时刻】，实测 = 签发 +1h；「预计失效」取可解析字段里最早到期者。
-- 第三方 auth_key / k&t / 无参数直链各有自己的规则，不套 gehua 口径；异常值在标注时被剔除。
-- 影视 vod 的 ?sign= 实测不校验 time（-365d/+365d 现签均 206、3 天前旧地址仍 206），即无有效期；
-  文件头「生成 + 6 小时」只是保守提示，不是寿命，以遇 403 为准。
+- 第三方 auth_key / k&t / 无参数直链各有自己的规则，不套上面任一型口径；异常值在标注时被剔除。
 
-VLC / mpv / PotPlayer 直接打开即可。若 403：先看头部「预计失效时间」，过期则重跑 --export。
+点播鉴权变更与现取修复（2026-12-24 实测，详见 docs/16 / docs/18）：
+- vod.chinaaudiovisual.cn 已启用阿里云 CDN/OSS 的 auth_key URL 鉴权，
+  裸地址响应头 x-tengine-error: denied by req auth: no url arg auth_key；
+- 旧的 docs/15「?sign= 无时效、可长期播放」结论已被服务端变更推翻：
+  ?sign= 是本地 AES 现签，CDN 不认；API 下发的 playURL 绝大多数也是裸地址；
+- 本次探针已自动现取：8488/9676 个 videoId 成功，重写 8863 条
+  （HD 档，813.5s）；auth_key 首字段是到期时刻，TTL 4h。
+- 到期后重跑 --export 会重新现取；workflow 每小时两次刷新可保持长期有效。
+- 本次探测：x-tengine-error: denied by req auth: no url arg auth_key；残余裸地址已过滤 1240 条；
+- 复现判定：python3 tools/diagnose-vod-auth.py <URL>（读 x-tengine-error / x-oss-cdn-auth）；
+- 现取通道：GET /storage/video/<vid>.mp4 带 sign 头 → 302 现签 auth_key，项目本地现签即可、无需 CDN 私钥；
+  独立批量工具 tools/refresh-vod-auth.py；服务端回滚后探测返回 2xx 自动恢复旧导出行为。
+
+VLC / mpv / PotPlayer 直接打开即可。若 403：先跑 tools/diagnose-vod-auth.py 读响应头，别只看「预计失效时间」。
 重新生成： node src/cnav-probe.js <原巡检参数> --export out
