@@ -63,9 +63,10 @@ def build_block(live, vod):
         "",
         "> 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。"
         " 上表由 workflow 每小时 11/41 分两次错峰伴随导出刷新；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。"
-        " ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），"
-        "旧的 `?sign=` 地址一律 403，重跑 `--export` 不会修好；判定用 `tools/diagnose-vod-auth.py`，"
-        "恢复全量可播用 `tools/refresh-vod-auth.py`（B.9 现取 302，TTL 4h），"
+        " ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），裸 `?sign=` 一律 403；"
+        "探针 `--export` 已默认经 B.9 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h），"
+        "因此每次定时刷新同时完成重新现签，无需额外步骤；`--no-refresh-vod` 才回退到过滤模式。"
+        " 判定用 `tools/diagnose-vod-auth.py`，独立批量工具 `tools/refresh-vod-auth.py`；"
         "详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)、[docs/18](docs/18-点播auth_key现取302修复路径.md)。",
         "<!-- STATUS:END -->",
     ])

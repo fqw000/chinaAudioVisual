@@ -184,27 +184,31 @@ curl -s 'localhost:7000/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E
 
 ### 5.3 stream 字段表（完整性）
 
-| 字段 | 影视（现签） | 直播（现取） | 说明 |
+| 字段 | 影视（B.9 现取 auth_key） | 直播（现取） | 说明 |
 | --- | --- | --- | --- |
-| `url` | ✅ 全新 `?sign=` | ✅ 全新 `auth_key` m3u8 | 点播那一刻生成，非静态过期链接 |
-| `title` | `中国视听 · 现签` | `中国视听 · 直播（现取）` | 流标题 |
-| `name` | `第N集 xxx · 现签` | `频道名 · HH:MM:SS 到期` | 播放器显示名，含到期提示；直播到期时刻按 auth_key 签发+2h 折算（见 [06 §2.4](06-认证时效与免刷新机制.md)） |
-| `description` | 栏目 · 时长 · 大小 | 板块 · code · 说明 | 附加信息 |
+| `url` | ✅ 全新 `?auth_key=<到期>-0-0-<md5>` | ✅ 全新 `auth_key` m3u8 | 点播那一刻现取，非静态过期链接 |
+| `title` | `中国视听 · 现取 auth_key` | `中国视听 · 直播（现取）` | 流标题 |
+| `name` | `第N集 xxx · 现取 · HH:MM:SS 到期` | `频道名 · HH:MM:SS 到期` | 播放器显示名，含到期提示；**点播 A 型首字段即到期（TTL 4h，见 [18 §2](18-点播auth_key现取302修复路径.md)）**，直播 B 型按签发 +2h 折算（见 [06 §2.4](06-认证时效与免刷新机制.md)） |
+| `description` | 栏目 · 时长 · 大小 · B.9 现取 auth_key（TTL 4h） | 板块 · code · 说明 | 附加信息；现取失败会标注「此 ?sign= 地址当前会 403」 |
 | `behaviorHints` | `{notWebReady:false}` | `{notWebReady:false}` | 均为可直接播放的 HTTP 流 |
 
-实测样例（影视）：
+实测样例（影视，12-24 起）：
 
 ```json
 {
   "streams": [{
-    "url": "https://vod.chinaaudiovisual.cn/.../xxx-hd.mp4?sign=<本次毫秒生成>",
-    "title": "中国视听 · 现签",
-    "name": "第1集 猴王出世 · 现签",
-    "description": "影视剧 · 时长 45:12 · 大小 1.20G",
+    "url": "https://vod.chinaaudiovisual.cn/.../xxx-hd.mp4?auth_key=<到期时刻>-0-0-<md5>",
+    "title": "中国视听 · 现取 auth_key",
+    "name": "第1集 猴王出世 · 现取 · 19:48:32 到期",
+    "description": "影视剧 · 时长 45:12 · 大小 1.20G · B.9 现取 auth_key（TTL 4h）",
     "behaviorHints": { "notWebReady": false }
   }]
 }
 ```
+
+> ⚠️ **2026-12-24 变更**：旧的「零网络纯 AES 现算 `?sign=`」已作废（`?sign=` 现在一律 403），
+> 三个入口均注入 `resolveVod` 经 B.9 现取 302 换服务端现签地址。根因见 [16](16-点播403根因与CDN鉴权变更.md)，
+> 现取通道见 [18](18-点播auth_key现取302修复路径.md)。
 
 实测样例（直播）：
 
@@ -273,7 +277,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json
 # 若要用 API 现取直播 code（需缓存 token）：
 # node stremio/build-catalog.js --token "$TOKEN" --fetch-codes
 
-# 2) 自检（47/47）
+# 2) 自检（55/55，含 B.9 现取分支）
 node stremio/selftest.js
 
 # 3) 启动
@@ -339,12 +343,10 @@ curl -s "$BASE/catalog/series/cnav.tvseries/search=%E8%A5%BF%E6%B8%B8%E8%AE%B0.j
 SID=$(curl -s $BASE/catalog/series/cnav.tvseries.json | jq -r '.metas[0].id')
 curl -s $BASE/meta/series/$SID.json | jq '.meta.videos|length'               # >1
 
-# ④ stream 现签（两次 URL 不同 + 可播）
-U1=$(curl -s $BASE/stream/series/$SID/1/1.json | jq -r '.streams[0].url')
-sleep 1
-U2=$(curl -s $BASE/stream/series/$SID/1/1.json | jq -r '.streams[0].url')
-[ "$U1" != "$U2" ] && echo "现签生效"
-curl -s -L -o /dev/null -w '%{http_code} %{content_type}\n' -r 0-1023 "$U2"  # 206 video/mp4
+# ④ stream 现取（带 auth_key + 可播；12-24 起不再检查 ?sign= 是否变化）
+U=$(curl -s $BASE/stream/series/$SID/1/1.json | jq -r '.streams[0].url')
+echo "$U" | grep -q 'auth_key=' && echo "B.9 现取生效"
+curl -s -L -o /dev/null -w '%{http_code} %{content_type}\n' -r 0-1023 "$U"  # 206 video/mp4
 
 # ⑤ 直播现取
 LID=$(curl -s $BASE/catalog/series/cnav.live.json | jq -r '.metas[0].id')

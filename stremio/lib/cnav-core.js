@@ -4,9 +4,11 @@
  * 从 src/cnav-probe.js 抽出「签名 + 调度」最小子集，供 Stremio addon 在请求时
  * 现签播放地址。不读写文件、不依赖 process.env（环境差异由调用方注入）。
  *
- * 关键事实（见 docs/06）：
- *   - VOD 播放地址只需 ?sign=，是纯 AES 计算 —— addon 无需访问 China 网络即可现签；
- *   - 直播播放地址需要 /storage/geHuaLive?code=X 现取 302 → 带新 auth_key 的 CDN m3u8，
+ * 关键事实（2026-12-24 更新，见 docs/18）：
+ *   - 点播：12-24 起 vod.chinaaudiovisual.cn 强制 auth_key URL 鉴权，本地 AES 现签的
+ *     ?sign= 一律 403。需经 /storage/video/<videoId>.mp4 带 signFile 头现取 302，
+ *     换服务端现签 A 型 auth_key=<到期>-0-0-<md5>（TTL 4h）；见 resolveVodAuthKey()。
+ *   - 直播：/storage/geHuaLive?code=X 现取 302 → 带新 auth_key 的 CDN m3u8，
  *     addon 只需访问 api.chinaaudiovisual.cn（云端出口可达），真正拉流由 Stremio
  *     客户端从其自身 IP 完成，不经 addon。
  */
@@ -50,10 +52,45 @@ function normalizeUrl(u) {
   return rest.includes('?') ? s.slice(0, i + 1) + rest.replace(/\?/g, '&') : s;
 }
 
-/** VOD 现签：base playURL（无 sign）+ 当前毫秒 → 全新 ?sign=（纯计算，零网络） */
+/** VOD 现签：base playURL（无 sign）+ 当前毫秒 → 全新 ?sign=（纯计算，零网络）。
+ *  ⚠️ 12-24 起该形态已不被 CDN 认可，仅作为现取失败时的回退与离线自检基线；
+ *  正式播放地址请用 resolveVodAuthKey()（docs/18）。 */
 function vodStreamUrl(baseUrl, ts = Date.now()) {
   const clean = String(baseUrl || '').split('?')[0];
   return clean + '?sign=' + encodeURIComponent(signVod(baseName(clean), '', ts));
+}
+
+/**
+ * 点播 auth_key 现取（B.9，12-24 起唯一可播路径，见 docs/18 §3/§5）：
+ *   GET /storage/video/<videoId>.mp4?definition=HD  sign: signFile('<videoId>.mp4')
+ *   → 302 Location: https://vod.chinaaudiovisual.cn/...-hd.mp4?auth_key=<到期>-0-0-<md5>
+ * 只取 Location 不跟随（redirect:'manual'），不下载视频；项目本地现签即可，无需 CDN 私钥。
+ * 返回 {url,status} 或 {status,error}，由调用方决定回退策略。
+ */
+async function resolveVodAuthKey(baseUrl, opt = {}) {
+  const clean = String(baseUrl || '').split('?')[0];
+  const m = /vod\.chinaaudiovisual\.cn\/([0-9a-f]{32})\//i.exec(clean);
+  if (!m) return { status: 0, error: '非 vod 点播地址（无法提取 videoId）' };
+  const definition = opt.definition || 'HD';
+  const url = `${API}/storage/video/${m[1]}.mp4?definition=${encodeURIComponent(definition)}`;
+  try {
+    const r = await fetch(url, {
+      method: 'GET', redirect: 'manual',
+      headers: {
+        'User-Agent': 'aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)',
+        'X-Device-ID': 'edaf387a73794d978fa712cf233899a6',
+        version: APP_VER, Referer: `${API}/`, Range: 'bytes=0-1023',
+        sign: signFile(`${m[1]}.mp4`),
+      },
+      ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? { signal: AbortSignal.timeout(opt.timeout || 12000) } : {}),
+    });
+    const loc = (r.headers && r.headers.get('location')) || '';
+    if (/^https?:\/\/vod\.chinaaudiovisual\.cn\//i.test(loc) && /[?&]auth_key=/.test(loc)) {
+      return { url: loc, status: r.status };
+    }
+    return { status: r.status, error: `B.9 未返回带 auth_key 的 Location（HTTP ${r.status}）` };
+  } catch (e) { return { status: 0, error: e.message }; }
 }
 
 /** 带 token 的业务接口调用（sign + token 自动注入） */
@@ -139,28 +176,36 @@ async function liveStreamUrl(code, opt = {}) {
   return last || { status: 0, from: 'geHuaLive', error: 'unknown' };
 }
 
-/** gehua auth_key 首字段是【签发时刻】，实测有效期 ≈ +2h（不是到期时刻） */
+/** gehua B 型 auth_key 首字段是【签发时刻】，有效期 ≈ +2h；
+ *  B.9 现签 A 型 <到期>-0-0-<md5> 首字段【就是到期时刻】，TTL 4h（见 docs/18 §2） */
 const GEHUA_AUTH_TTL_SEC = 2 * 3600;
+const VOD_AUTH_TTL_SEC = 4 * 3600;
+const isVodAuthKey = (ak) => {
+  const p = String(ak || '').split('-');
+  return p.length === 4 && p[1] === '0' && p[2] === '0';
+};
 
-/** 解析播放地址到期时刻（用于 /stream 返回里附带 TTL 提示） */
+/** 解析播放地址到期时刻（用于 /stream 返回里附带 TTL 提示），按形态分别折算 */
 function expiryOf(url) {
   let q;
   try { q = new URL(String(url)).searchParams; } catch (_) { return 0; }
   const ak = q.get('auth_key');
-  // gehua: 签发时刻 + 2h = 真实到期
-  if (ak) { const ts = Number(String(ak).split('-')[0]); if (ts > 1e9) return (ts + GEHUA_AUTH_TTL_SEC) * 1000; }
+  if (ak) {
+    const ts = Number(String(ak).split('-')[0]);
+    if (ts > 1e9) return (isVodAuthKey(ak) ? ts : ts + GEHUA_AUTH_TTL_SEC) * 1000;
+  }
   // 腾讯云 txTime 是十六进制到期时刻（标准语义，勿套 +2h）
   const tx = q.get('txTime');
   if (tx) { const ts = parseInt(tx, 16); if (ts > 1e9) return ts * 1000; }
   return 0;
 }
 
-/** 仅作 /stream 响应的 UI 提示值：VOD ?sign= 实测不校验 time 时效（无有效期），
- *  6h 是早期保守标注，勿当作真实 TTL；详见 docs/15 §3.1 */
-const VOD_TTL_MS = 6 * 3600 * 1000;
+/** /stream 的 UI 提示值：B.9 现签 A 型 TTL 4h（旧的 6h 是 ?sign= 时代的保守标注） */
+const VOD_TTL_MS = VOD_AUTH_TTL_SEC * 1000;
 
 module.exports = {
-  API, APP_VER, SAFE_UA, VOD_TTL_MS, GEHUA_AUTH_TTL_SEC,
+  API, APP_VER, SAFE_UA, VOD_TTL_MS, GEHUA_AUTH_TTL_SEC, VOD_AUTH_TTL_SEC,
   aesSign, signApi, signFile, signVod, canon, baseName, normalizeUrl,
-  vodStreamUrl, apiCall, liveStreamUrl, expiryOf,
+  vodStreamUrl, resolveVodAuthKey, isVodAuthKey,
+  apiCall, liveStreamUrl, expiryOf,
 };

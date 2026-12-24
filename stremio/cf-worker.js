@@ -31,8 +31,12 @@ const signVod = (file, ts = Date.now()) =>
 const baseName = (u) => String(u || '').split('?')[0].split('/').pop() || 'x';
 const vodSign = (base, ts = Date.now()) => base.split('?')[0] + '?sign=' + encodeURIComponent(signVod(baseName(base), ts));
 const expiryOf = (url) => {
-  // gehua auth_key 首字段是【签发时刻】，实测有效期 ≈ +2h（不是到期时刻）
-  try { const ak = new URL(url).searchParams.get('auth_key'); if (ak) { const t = Number(ak.split('-')[0]); if (t > 1e9) return (t + 7200) * 1000; } } catch (_) {}
+  // A 型 B.9 现签 <到期>-0-0-<md5> 首字段即到期；B 型 gehua 是签发 +2h（docs/18 §2）
+  try {
+    const ak = new URL(url).searchParams.get('auth_key');
+    if (ak) { const p = ak.split('-'); const t = Number(p[0]);
+      if (t > 1e9) return (p.length === 4 && p[1] === '0' && p[2] === '0' ? t : t + 7200) * 1000; }
+  } catch (_) {}
   try { const tx = new URL(url).searchParams.get('txTime'); if (tx) { const t = parseInt(tx, 16); if (t > 1e9) return t * 1000; } } catch (_) {}
   return 0;
 };
@@ -45,9 +49,32 @@ async function liveStreamUrl(code) {
   } catch (e) { return { status: 0, error: e.message }; }
 }
 
+/** 点播 auth_key 现取（12-24 起，docs/18）：B.9 /storage/video/<vid>.mp4 + sign 头 → 302。
+ *  Workers 的 redirect:'manual' 返回 opaqueredirect 读不到 Location，故用 follow +
+ *  Range 只取 1KB，再从最终 URL 取现签 auth_key（sign 用纯 JS AES 现签，无需 CDN 私钥）。 */
+async function resolveVod(base) {
+  const clean = String(base || '').split('?')[0];
+  const m = /vod\.chinaaudiovisual\.cn\/([0-9a-f]{32})\//i.exec(clean);
+  if (!m) return { status: 0, error: '非 vod 点播地址' };
+  try {
+    const r = await fetch(`${API}/storage/video/${m[1]}.mp4?definition=HD`, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)',
+        'X-Device-ID': 'edaf387a73794d978fa712cf233899a6', version: '1.1.3',
+        Referer: `${API}/`, Range: 'bytes=0-1023', sign: signFile(`${m[1]}.mp4`),
+      },
+    });
+    return (r.url && /[?&]auth_key=/.test(r.url))
+      ? { url: r.url, status: r.status }
+      : { status: r.status, error: 'B.9 未返回带 auth_key 的地址' };
+  } catch (e) { return { status: 0, error: e.message }; }
+}
+
 const H = createHandler({
   catalog,
   signVod: vodSign,
+  resolveVod,
   signFile,
   liveStreamUrl,
   expiryOf,

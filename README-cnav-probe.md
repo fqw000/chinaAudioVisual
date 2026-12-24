@@ -316,9 +316,9 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 | 层 | 现象 | 根因 | 处置 |
 | -- | -- | -- | -- |
 | ① API/WAF | `/storage/geHuaLive` 403，但**同域** `getVisitor` 200 | API/WAF 按「路径 + 出口 IP」策略拦截；云机房（腾讯云/阿里云）与海外 IP 常被拒 | 换大陆家宽/移动原生 IP 跑 `--export`；与播放器 UA 无关 |
-| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key` 约 +2h / 腾讯云 `txTime` 签发 +1h；**VOD 无时效**（12-17 实测，别套 6h） | 重跑 `--export`；或用 addon 现签现取；分类实测见 `docs/15` |
+| ② 鉴权时效 | CDN m3u8 403，错误页无 `UA ACL` 字样 | gehua `auth_key`(B 型) 约 +2h / 腾讯云 `txTime` 签发 +1h / 点播 B.9 现签 `auth_key`(A 型) **TTL 4h** | 重跑 `--export`（点播会自动重新现取）；或用 addon 现签现取；分类实测见 `docs/15`、`docs/18 §2` |
 | ③ CDN UA | 403 错误页含 `denied by UA ACL = blacklist` | 见 §5.3 子串黑名单 | 换 `--play-ua vlc` / 播放器配 UA / 读 `#EXTVLCOPT:http-user-agent` |
-| ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key`；格式合法但签名错则是 `invalid md5hash` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可，A 型 md5 依赖 CDN 私钥无法本地补签 | **重跑 `--export` 无用**；探针导出前自动探测并过滤无 `auth_key` 的地址；**修复：`tools/refresh-vod-auth.py` 经 `/storage/video/<vid>.mp4` 现取 302（TTL 4h）**，判定用 `tools/diagnose-vod-auth.py`；见 `docs/16` / `docs/18` |
+| ④ 点播 CDN 鉴权（12-24 新增） | 点播 403，响应头 `x-tengine-error: denied by req auth: no url arg auth_key`；格式合法但签名错则是 `invalid md5hash` | `vod.chinaaudiovisual.cn` 启用阿里云 CDN/OSS `auth_key` URL 鉴权；本地 `?sign=` 现签不被认可，A 型 md5 依赖 CDN 私钥无法本地伪造 | **修复已内建：`--export` 默认按 `videoId` 经 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h），直接产出全量可播列表**；不依赖 CDN 私钥。`--no-refresh-vod` 才回退到只过滤裸地址；判定用 `tools/diagnose-vod-auth.py`，独立工具 `tools/refresh-vod-auth.py`；见 `docs/16` / `docs/18` |
 
 一键诊断（三层一次跑完，零外部依赖）：
 
@@ -326,7 +326,9 @@ node src/cnav-probe.js --boards 总台频道 --limit 3 --play-ua app
 node stremio/diagnose-live.js 92430      # 默认 code=92430（天津卫视），可换任意频道 code
 node src/live-channel-registry.js        # 194 频道注册表 + 缺失清单（含 45 个 geHuaLive 频道）
 python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5   # 第 ④ 层：点播 auth_key 判定
-python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out out/vod-auth.m3u8 --definition HD  # 修复：现取刷新
+# 修复（已内建进 --export）：重跑导出即自动现取；冒烟加 --refresh-limit 20，关闭用 --no-refresh-vod
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-limit 20
+python3 tools/refresh-vod-auth.py --url '<裸 vod 地址>'                   # 独立工具：单条现取调试
 python3 tools/analyze-har-auth.py <file.har> --urls                      # 离线复核 App 抓包里的签名下发
 ```
 
@@ -397,6 +399,7 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | gehua `auth_key` | 首字段 =**请求时刻 +1800s**（2026-12-17 复测），量级 ≈ +2h；每次现取新签 | 别把首字段当到期时刻（遇 403 为准）；详见 `docs/15 §3.3` |
 | 腾讯云 `txTime` | 十六进制**到期时刻**，实测 = 签发 +1h | 勿套 +2h；每次 API 响应现签 |
 | VOD `sign` | ⚠️ **12-17 实测不校验 `time`、3 天后仍 206，但 12-24 已被服务端变更推翻**：点播 CDN 现强制 `auth_key`，无 `auth_key` 的 `?sign=` 一律 403 | 不要再按「sign 时效」排查；先读 `x-tengine-error`，见 `docs/16` |
+| 点播 B.9 现签 `auth_key`（12-24 起） | **A 型 `<到期时刻>-0-0-<md5>`**，首字段就是到期时刻，TTL **14400s = 4h**；项目本地 `sign` 现签即可换取，无需 CDN 私钥 | `--export` 默认自动现取并写入全量可播列表；每 <4h 重跑一次（workflow 每 30min），见 `docs/18` |
 
 `✘ 不可签发` 且响应是 `HTTP 200 / code:0 / success:false / data="错误"` → **按出口 IP 计数建号、触发限流**，不是 sign 错。处置：换 4G/Wi-Fi、`--token` 指定、或 `--token-from-har`。
 
@@ -410,6 +413,11 @@ node src/cnav-probe.js --no-cache --no-probe --verify-only   # 强制现签（�
 | `--curl-out <file>`        | 把**本次全部 curl**（含分片）导出成 `chmod +x` 可跑脚本，按用途编号、自动去重                                                                                                          |
 | **`--export <dir>`**       | **把地址导成 IPTV 规范播放列表（默认 `all` 写 6 个产物，见 §8.1），默认目录名 `out`**                                                                                          |
 | **`--export-only <m>`**    | **只写一类产物**：`all`(默认) / `live`(仅 `live.m3u8`+`说明.txt`) / `vod`(仅 `vod*.m3u8`+`groups.txt`+`说明.txt`)。只控制写文件，不改变采集/播放校验范围（§8.1）                          |
+| **`--refresh-vod`（默认开）** | CDN 强制 `auth_key` 时，导出前按 `videoId` 经 B.9 `/storage/video/<vid>.mp4` 现取 302，把裸 `?sign=` 换为服务端现签 `auth_key`（TTL 4h），直接产出全量可播列表（§8.1、docs/18）        |
+| `--no-refresh-vod`         | 关闭现取，回退到「只保留 API 自带 `auth_key` 地址」的过滤模式                                                                                                                          |
+| `--refresh-definition <m>` | 现取清晰度 `LD`/`SD`/`HD`，默认 `HD`（全量 HD 实测 10088/10088 成功）                                                                                                                |
+| `--refresh-workers <n>` / `--refresh-limit <n>` | 现取并发数（默认 8，1 万条约 4 分钟）/ 只现取前 n 个 `videoId`（0=全部，冒烟用）                                                                                   |
+| `--keep-unsigned-vod`      | 关闭/失败现取时仍保留无 `auth_key` 的裸地址（必 403，仅供调试对比）                                                                                                                  |
 | `--no-curl`                | 日志里不打印 curl（导出仍可用）                                                                                                                                          |
 | `--brief`                  | 单行摘要 + CURL 行                                                                                                                                               |
 | `--quiet`                  | 只打错误与汇总                                                                                                                                                     |
@@ -438,6 +446,33 @@ CNAV_EPG_URL='https://你的EPG.xml' CNAV_PLAYER_UA='VLC/3.0.20 LibVLC/3.0.20' \
 ```
 
 默认一次写出 **6 个文件**：`live.m3u8`（直播完整 m3u8 直链，非分片）、`vod.m3u8`（全量 + `#EXTGRP` 按剧名/栏目分组）、`vod-tv.m3u8`（电视剧子集）、`vod-movie.m3u8`（电影+栏目子集）、`groups.txt`（分组清单）、`说明.txt`（生成时间/预计失效/UA 要求/403 排查）。
+
+#### 点播现取（`--refresh-vod`，12-24 起默认开启）
+
+12-24 起 `vod.chinaaudiovisual.cn` 强制 `auth_key` URL 鉴权，而 API 下发的 `playURL` 绝大多数仍是裸 `?sign=`（必 403）。
+探针在导出前用 1 个 `Range: bytes=0-1` 探测鉴权形态，判定为 `auth_key` 时自动换取可播地址：
+
+```
+GET https://api.chinaaudiovisual.cn/storage/video/<videoId>.mp4?definition=HD
+sign: signFile('<videoId>.mp4')
+→ 302 Location: https://vod.chinaaudiovisual.cn/…-sd.mp4?auth_key=<到期时刻>-0-0-<md5>
+```
+
+按 `videoId` 去重（同 id 的 ld/sd/hd 只换一次）、默认 8 并发、失败重试 2 次，成功后原地重写导出 URL；
+失败或被 `--refresh-limit` 截断的残余裸地址默认过滤（`--keep-unsigned-vod` 可保留）。
+`auth_key` 首字段是**到期时刻**（A 型，TTL 4h），`expiryOf()` 已按形态与 gehua B 型分别折算；
+产物头部与 `说明.txt` 写入现取成功率、档位、耗时与过期时刻。
+
+```bash
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-limit 20   # 冒烟：只现取 20 个 id
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-definition SD
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --no-refresh-vod    # 回退：只留 API 自带 auth_key
+python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out /tmp/vod-auth.m3u8            # 独立工具：就地换签已有列表
+```
+
+全量实测：10088/10088 成功（8 并发 251.9s），抽样 5/5 `206 / x-oss-cdn-auth: success`；探针内建版按
+`videoId` 去重后请求数约为逐行版的 1/3。TTL 4h，故 workflow 每小时两次刷新同时承担重新现签。
+根因见 `docs/16`、现取通道与证据链见 `docs/18`。
 
 #### 只导出直播 / 只导出点播
 
@@ -486,7 +521,7 @@ node src/upgrade-live-format.js /tmp/live-copy.m3u8   # 指定文件
 
 ### 8.2 定时刷新与当前产物状态（结合仓库最新文件）
 
-`.github/workflows/update-playlists.yml` 里实际执行的就是 `node src/cnav-probe.js --export out --quiet`，随后校验 6 个文件非空才提交，并用 `src/update_readme_status.py` 刷新 README 状态表。本地 workflow 已把 cron 从 `18 */2 * * *` 改成**每小时两个错峰点**（`11 * * * *` / `41 * * * *`，UTC；避开整点高峰），并加 `workflow_dispatch` 与 `repository_dispatch` 外部兜底——GitHub `schedule` 是「尽力而为」，高负载会延迟或丢弃排队任务，cron 只能降低概率；**远程分支若仍是旧 cron，就还是每 2 小时一次且常需手动触发**，这也是 `docs/13` 里「定时触发仍未生效」的根因。
+`.github/workflows/update-playlists.yml` 里实际执行的就是 `node src/cnav-probe.js --export out --quiet`（**内含 B.9 点播现取**，见 §8.1），随后校验 6 个文件非空并打印带 `auth_key` 的条数才提交，并用 `src/update_readme_status.py` 刷新 README 状态表。因点播 `auth_key` TTL 4h，30min 的刷新间隔同时承担「重新现签」；`timeout-minutes: 40` 覆盖采集（约 20min）+ 现取（约 4min）。本地 workflow 已把 cron 从 `18 */2 * * *` 改成**每小时两个错峰点**（`11 * * * *` / `41 * * * *`，UTC；避开整点高峰），并加 `workflow_dispatch` 与 `repository_dispatch` 外部兜底——GitHub `schedule` 是「尽力而为」，高负载会延迟或丢弃排队任务，cron 只能降低概率；**远程分支若仍是旧 cron，就还是每 2 小时一次且常需手动触发**，这也是 `docs/13` 里「定时触发仍未生效」的根因。
 
 当前仓库 `out/` 快照：`live.m3u8` 约 57 条且 CCTV 全无（现取失败被丢弃）、`vod.m3u8` 约 10090 条；完整基线应是 132 条直播（CCTV 12）。频道注册表 `out/live-channels.json` 记 194 个频道（45 个 `geHuaLive` + 149 直链），全部带 `code` 与台标。这些是 `docs/13` 的结论，不是探针机制问题。
 
@@ -505,9 +540,9 @@ token  = POST /web/user/getVisitor 下发的 Base64 串（44 字符，解码 32B
 - 接口 API 路径在 HTTP/2 + ANet 下不可从 SSL 层读，`sign` 头可解密复核。
 - `getVisitor` 失败响应是 `{"code":0,"data":"错误","success":false}` —— `code:0` 但 `success:false`，只看 `code` 会误判成功。
 - 限流按出口 IP 计数建号；`sign` 无时间窗，旧 sign 可重放。
-- CDN 认证三套并存：`auth_key=<ts>-<rand>-<uid>-<md5>`（阿里/网宿系）、`txSecret&txTime`（腾讯云，`txTime` 是 hex 秒）、`sign=<AES>`（自家）。脚本会解码到期时间并标注「剩 N 分钟 / 已过期」。
-  **口径修正**：gehua `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h。`stremio/lib/cnav-core.js` 的 `expiryOf()` 按两套语义分别解析。
-  ⚠️ **2026-12-24 更正**：VOD `?sign=` 的「实测不校验时效」结论已被服务端变更推翻——`vod.chinaaudiovisual.cn` 启用 `auth_key` URL 鉴权后，缺 `auth_key` 的地址一律 403（`x-tengine-error: denied by req auth: no url arg auth_key`），详见 `docs/16-点播403根因与CDN鉴权变更.md`。恢复全量可播用 `tools/refresh-vod-auth.py`（B.9 现取 302，新签 `auth_key` TTL 4h，见 `docs/18`）。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
+- CDN 认证**四套**并存：`auth_key=<签发时刻>-<rand>-<uid>-<md5>`（gehua B 型，阿里/网宿系）、`auth_key=<到期时刻>-0-0-<md5>`（B.9 现签 A 型，TTL 4h）、`txSecret&txTime`（腾讯云，`txTime` 是 hex 秒）、`sign=<AES>`（自家）。脚本会解码到期时间并标注「剩 N 分钟 / 已过期」。
+  **口径修正**：gehua B 型 `auth_key` 首字段不是到期时刻（旧版本直接标成失效时刻，早约 2 小时），2026-12-17 复测为**请求时刻 +1800s**、每次现取新签、量级 ≈ +2h；腾讯云 `txTime` 是 hex 到期时刻、实测签发 +1h；B.9 现签 A 型首字段**就是到期时刻**，`expiryOf()` 按形态分别解析（`isVodAuthKey()` 判定 rand/uid 是否为 0）。
+  ⚠️ **2026-12-24 更正**：VOD `?sign=` 的「实测不校验时效」结论已被服务端变更推翻——`vod.chinaaudiovisual.cn` 启用 `auth_key` URL 鉴权后，缺 `auth_key` 的地址一律 403（`x-tengine-error: denied by req auth: no url arg auth_key`），详见 `docs/16-点播403根因与CDN鉴权变更.md`。**修复已内建进 `--export`**：经 B.9 现取 302 换服务端现签 `auth_key`（TTL 4h，无需 CDN 私钥），见 `docs/18`；独立工具 `tools/refresh-vod-auth.py` 可就地换签已有列表。完整分类实测、每次更新是否重新签发、标注偏差清单见 `docs/15-播放地址真实有效期与刷新机制.md`（含 `tools/analyze-ttl.py`）。
 
 ---
 

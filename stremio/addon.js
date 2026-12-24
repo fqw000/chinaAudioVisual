@@ -60,6 +60,7 @@ async function exitIp() {
 const H = createHandler({
   catalog,
   signVod: (base, ts) => core.vodStreamUrl(base, ts),
+  resolveVod: (base) => core.resolveVodAuthKey(base),
   signFile: (f, ts) => core.signFile(f, ts),
   liveStreamUrl: (code) => core.liveStreamUrl(code),
   expiryOf: (url) => core.expiryOf(url),

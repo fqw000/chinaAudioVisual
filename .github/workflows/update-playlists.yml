@@ -1,10 +1,11 @@
 name: 定时刷新播放列表 (out/)
 
-# 目的：CDN 鉴权参数有时效（腾讯云 CSS txTime 签发 +1h、gehua auth_key 约 2h），
-# 定时重跑巡检并覆盖 out/，保证列表里的认证信息始终是新鲜的，测试时不会因为过期而 403。
-# 注：VOD ?sign= 12-17 实测不校验时效，但 12-24 起点播 CDN 强制 auth_key URL 鉴权，
-#     无 auth_key 的地址一律 403（x-tengine-error: no url arg auth_key），刷新也不会变好；
-#     探针 --export 前会自动探测并过滤这些地址。有效期的分类实测见 docs/15，变更见 docs/16。
+# 目的：CDN 鉴权参数都有时效（腾讯云 CSS txTime 签发 +1h、gehua auth_key 约 2h、
+#       点播 B.9 现签 auth_key TTL 4h），定时重跑巡检并覆盖 out/ 保证认证信息新鲜。
+# 注：12-24 起点播 CDN 强制 auth_key URL 鉴权，裸 ?sign= 一律 403；探针 --export 默认
+#     经 /storage/video/<vid>.mp4 现取 302 换取服务端现签地址，直接产出全量可播列表。
+#     因此每小时两次刷新同时承担「重新现签」职责（TTL 4h，间隔 30min 足够）；
+#     --no-refresh-vod 可退回过滤模式。根因见 docs/16、现取通道见 docs/18、分类实测见 docs/15。
 
 on:
   schedule:
@@ -32,7 +33,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 采集约 20 分钟 + 点播现取约 4 分钟（1 万条 / 8 并发），留足余量
+    timeout-minutes: 40
     steps:
       - name: 检出仓库
         uses: actions/checkout@v4
@@ -43,7 +45,8 @@ jobs:
           node-version: '22'
 
       - name: 运行巡检并导出播放列表
-        # 脚本内部自行 POST getVisitor 现取 token、现签 sign、现取带 auth_key 的直播直链。
+        # 脚本内部自行 POST getVisitor 现取 token、现签 sign、现取带 auth_key 的直播直链，
+        # 并在导出前按 videoId 经 B.9 现取 302 换点播 auth_key（默认开启，见 docs/18）。
         # --quiet 只打错误与汇总，避免日志里出现完整 curl/token（日志虽私有也不留痕）。
         # 失败时不让 workflow 直接终止——保留上一次的 out/，下一步据此决定是否提交。
         continue-on-error: true
@@ -62,7 +65,7 @@ jobs:
             if [ ! -s "out/$f" ]; then echo "缺少或空文件: out/$f"; ok=0; fi
           done
           if [ "$ok" = "1" ]; then
-            echo "校验通过：$(grep -c '^http' out/live.m3u8) 直播 / $(grep -c '^http' out/vod.m3u8) 影视"
+            echo "校验通过：$(grep -c '^http' out/live.m3u8) 直播 / $(grep -c '^http' out/vod.m3u8) 影视（其中带 auth_key $(grep -c 'auth_key=' out/vod.m3u8) 条）"
             echo "valid=true" >> "$GITHUB_OUTPUT"
           else
             echo "校验失败：保留上次 out/，本次不提交"

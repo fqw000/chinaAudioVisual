@@ -3,7 +3,8 @@
 > **本文推翻 docs/16、docs/17 中「存量内容没有 auth_key 来源、无法修复全量」的结论。**
 > 服务端确实存在现取通道：`GET /storage/video/<videoId>.mp4` 带 `sign` 头 →
 > **302 到现签 `auth_key` 的可播地址（TTL 4 小时）**。项目现签的 sign 就能用，无需私钥。
-> 修复工具：`tools/refresh-vod-auth.py`（批量把 `out/*.m3u8` 换成可播地址）。
+> **修复已落地**：`src/cnav-probe.js --export` 默认自动现取（§5），workflow 每次刷新即重新现签；
+> `tools/refresh-vod-auth.py` 保留作独立批量换签/单条调试工具。
 > 证据来源：`vod.chinaaudiovisual.cn_12-24-2026-14-48-49.har.zip`（Proxyman，18 请求）。
 
 ---
@@ -116,31 +117,51 @@ out/vod.m3u8 里的裸地址（?sign=）
 1852 个 `#EXTGRP` 分组与全部 `#EXTINF` 保留；抽样 5 条 →
 `206 / x-oss-cdn-auth: success / video/mp4`（5/5 OK）。
 
+**探针内建版端到端复验**（`--all --limit 1 --no-play --export-only vod --export /tmp/vod`）：
+41 条裸地址按 `videoId` 去重后全量现取成功，产物 42 条、0 条残余裸地址，
+`--refresh-definition SD` 生效（35 条 `-sd.mp4`），文件头「预计失效」= 生成 +4h（A 型按到期时刻折算），
+抽样 4/4 = `206 / x-oss-cdn-auth: success`；`--no-refresh-vod` 回退到 3 条 API 自带 `auth_key` 的地址。
+
 ---
 
-## 5. 修复方案
+## 5. 修复方案（已内建进探针主流程）
+
+`src/cnav-probe.js --export` 在写文件前先用 1 个 `Range: bytes=0-1` 探测鉴权形态
+（`detectVodAuthMode()`），判定为 `auth_key` 时进入现取流程：
+
+| 函数 / 参数 | 作用 |
+| --- | --- |
+| `resolveVodAuthKey(videoId, opt)` | `httpGet(..., redirect:'manual')` 只取 302 `Location`，不跟随、不下载视频；所有请求仍走 `netFetch()` 单一出口 |
+| `refreshVodAuthKeys(entries, opt)` | 按 `videoId` 去重（同 id 的 ld/sd/hd 只换一次）、并发换取、失败重试 2 次、成功后原地重写 `entry.url` |
+| `exportPlaylists()` | 现取后统一丢弃残余裸地址，再去重/分组/写 6 个产物；头部与 `说明.txt` 写入成功率、档位、耗时与过期时刻 |
+| `--refresh-vod`（默认开）/ `--no-refresh-vod` | 关闭时回退到「只保留 API 自带 `auth_key`」的过滤模式 |
+| `--refresh-definition LD/SD/HD`（默认 HD）、`--refresh-workers`（默认 8）、`--refresh-limit`（冒烟） | 现取参数；`--keep-unsigned-vod` 语义不变 |
+| `isVodAuthKey()` / `expiryOf()` | A 型 `<到期>-0-0-<md5>` 首字段按到期时刻算，B 型 gehua 按签发 +2h 算，不再混淆 |
 
 ```bash
-# ① 全量刷新（生成带 auth_key 的可播列表，约 4 分钟）
-python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out out/vod-auth.m3u8 --definition HD
+# ① 常规导出即自动现取（无需额外命令）
+node src/cnav-probe.js --export out --quiet
 
-# ② 单条调试
-python3 tools/refresh-vod-auth.py --url '<裸 vod 地址>' --definition HD
+# ② 冒烟 / 换档 / 回退
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-limit 20
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --refresh-definition SD
+node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/vod --no-refresh-vod
 
-# ③ 验证
-python3 tools/diagnose-vod-auth.py --playlist out/vod-auth.m3u8 --sample 5
+# ③ 独立工具：就地换签已有 m3u8 / 单条调试
+python3 tools/refresh-vod-auth.py --playlist out/vod.m3u8 --out /tmp/vod-auth.m3u8
+python3 tools/refresh-vod-auth.py --url '<裸 vod 地址>'
+
+# ④ 验证
+python3 tools/diagnose-vod-auth.py --playlist /tmp/vod/vod.m3u8 --sample 5
 ```
 
-工具保留原 m3u8 的所有非 URL 行（`#EXTINF`、`#EXTGRP`、头部注释），只替换点播 URL 行；
-失败条目保留原地址便于重试；头部追加「现取刷新时间 / 成功率 / 档位 / TTL≈4h」说明。
+探针内建版按 `videoId` 去重，请求数约为逐行刷新版的 1/3；产物保留 `#EXTGRP` 分组与全部 `#EXTINF`，
+失败条目默认过滤（`--keep-unsigned-vod` 可保留）。独立工具则保留 m3u8 所有非 URL 行、只替换点播 URL 行，
+失败条目保留原地址便于重试，头部追加「现取刷新时间 / 成功率 / 档位 / TTL≈4h」说明。
 
 **必须定时刷新**：`auth_key` 过期时刻 = 现取时刻 + 4h，过期后 403。
-现有 `.github/workflows/update-playlists.yml` 每小时 11/41 分跑两次，
-把刷新命令接在导出之后即可让产物始终有效（4h TTL 对每小时刷新有充足余量）。
-
-**探针主流程不改**：`src/cnav-probe.js --export` 的 `detectVodAuthMode()` 仍默认过滤裸地址，
-因为那是「不发 1 万次现取请求」的保守默认；要恢复全量可播列表，显式跑刷新工具。
-`--keep-unsigned-vod` 的语义不变。
+`.github/workflows/update-playlists.yml` 每小时 11/41 分跑两次，因探针导出已含现取，**无需新增步骤**，
+每次刷新即重新现签（4h TTL 对 30min 间隔有充足余量）；校验步骤会打印带 `auth_key` 的条数。
 
 ---
 
@@ -148,22 +169,25 @@ python3 tools/diagnose-vod-auth.py --playlist out/vod-auth.m3u8 --sample 5
 
 | 位置 | 原结论 | 修正 |
 | --- | --- | --- |
-| docs/16 §4 / §6 | 「存量内容没有 auth_key 来源」「重跑 --export 不会修好」 | 前半句错：有 B.9 现取来源。后半句仍成立（--export 不含现取逻辑） |
+| docs/16 §4 / §6 | 「存量内容没有 auth_key 来源」「重跑 --export 不会修好」 | 前半句错：有 B.9 现取来源；后半句在探针内建现取后**也不再成立**：`--export` 默认即现取 |
 | docs/16 §6 建议 | 「需要服务端回滚 / 回填 / 提供现取 302 换取接口」 | **现取 302 接口已存在**（B.9），无需等服务端 |
 | docs/17 §2 结论 1 | 「App 没有走别的链路」 | 不成立：14:23 的 HAR 是首页浏览、没触发播放；14:48 的 HAR 按媒体域名过滤、没抓 API。两份抓包都没覆盖播放瞬间的 API 请求，App 实际走了 B.9 |
 | docs/17 §2 结论 3 | 「App 拿存量内容也是裸地址，若直接播同样 403」 | 前半句成立（API 响应确实是裸 playURL），后半句错：App 用 B.9 换取后才播 |
 | docs/17 §7 答复 ① | 「存量内容没有 auth_key 来源，确认成立」 | 改为「API 响应不补发，但播放前有现取通道」 |
-| README / README-cnav-probe 告警 | 「重跑 --export 不会修好」 | 保留，补充「可用 refresh-vod-auth.py 恢复全量」 |
+| README / README-cnav-probe 告警 | 「重跑 --export 不会修好」 | 已删除该口径，改为「`--export` 默认自动现取、每次 workflow 刷新即重新现签」 |
 
 保留有效部分：`no url arg auth_key` / `invalid md5hash` 的归因、A 型私钥不可本地伪造、
-`out/` 存量 `?sign=` 地址确实全 403、导出前探测与默认过滤的防守价值。
+`out/` 12-17 历史快照的 `?sign=` 地址确实全 403、导出前探测与「现取失败时过滤残余裸地址」的防守价值。
 
 ---
 
-## 7. 仍待确认
+## 7. 仍待观察（非阻塞）
 
-1. **GitHub Actions 云机房出口 IP** 能否稳定访问 B.9（`sign` 头必需，可能与 `/storage/geHuaLive` 一样有 WAF 路径+IP 策略）。本地沙箱 IP 实测 200 条无失败。
+1. **GitHub Actions 云机房出口 IP** 能否稳定访问 B.9（`sign` 头必需，可能与 `/storage/geHuaLive` 一样有 WAF 路径+IP 策略）。
+   本地沙箱 IP 全量 10088 条零失败；workflow 已接入现取并在校验步骤打印带 `auth_key` 的条数，首次云端运行后即可确认。
+   若 IP 被拦，探针会过滤残余裸地址导致产物条数骤降，workflow 的「至少非空」校验仍会保留上一次 `out/`。
 2. ~~`?definition=HD` 是否对所有资源都有对应转码档~~ → 全量 10088 条 HD 现取 100% 成功，已确认。
-3. TTL 是否恒为 14400s（多次现取实测均为 +4.00h；图片/分片为 +1800s）。
-4. 现取的 4h 与 workflow 每小时刷新的配合：若 workflow 连续失败 >4h，产物会过期；
-   可在刷新工具里加「过期前告警」或用 `diagnose-vod-auth.py` 做 CI 校验。
+3. TTL 是否恒为 14400s（多次现取实测均为 +4.00h；图片/分片为 +1800s）。探针 `expiryOf()` 按 A 型直接取首字段，
+   即使 TTL 调整也会跟随响应里的到期时刻，无需改代码。
+4. 4h TTL 与刷新的配合已由 workflow 每小时两次覆盖；若连续失败 >4h 产物会过期，
+   可用 `python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5` 做人工/CI 校验。

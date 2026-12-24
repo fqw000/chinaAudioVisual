@@ -63,7 +63,7 @@ Stremio 客户端
    │ ① 点播 → GET /stream/movie/<id>.json   或   /stream/tv/<id>.json
    ▼
 Addon（云 / 本地）
-   │ 影视：baseUrl + 现算 ?sign=（AES-256-ECB，纯计算，0 网络）
+   │ 影视：GET api…/storage/video/<videoId>.mp4?definition=HD（带 signFile 头）→ 302 → 现签 auth_key
    │ 直播：GET api…/storage/geHuaLive?code=X（带 signFile 头）→ 302 → 新 auth_key 直链
    ▼
 返回 { streams:[{url}] }  ← 永远是新地址，不存在"过期"
@@ -74,10 +74,15 @@ Addon（云 / 本地）
 
 与静态列表的本质区别：静态列表把 auth_key/sign **固化成文本**（必然过期）；addon 把这些参数的生产放在**点播当下**（永远新鲜）。这正是 [06 §3](06-认证时效与免刷新机制.md) 里 App 不卡的同一机制。
 
-### 3.1 为什么影视是「零网络现签」
+### 3.1 影视：从「零网络现签」改为「B.9 现取 302」（2026-12-24 更正）
 
-vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段>"}))`。addon 存的是**去掉 sign 的 baseUrl**，点播时用当前毫秒重算：`vodStreamUrl()`（[cnav-core.js](../stremio/lib/cnav-core.js)）。
-实测：同一 id 两次请求得到不同 URL，解密 sign 明文 `time` 递增约 2 秒，新 URL `Range: 0-1023` 返回 `206 video/mp4`。**完全不访问 China 网络**。
+**12-24 前**：vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段>"}))`，addon 存去掉 sign 的 baseUrl、点播时用当前毫秒重算 `vodStreamUrl()`（[cnav-core.js](../stremio/lib/cnav-core.js)），纯 AES、零网络，实测 `206 video/mp4`。
+
+⚠️ **该结论已被服务端变更推翻**：`vod.chinaaudiovisual.cn` 启用 `auth_key` URL 鉴权后，裸 `?sign=` 一律 `403 · x-tengine-error: denied by req auth: no url arg auth_key`，根因见 [16](16-点播403根因与CDN鉴权变更.md)。
+
+**现行路径**：`cnav-core.js` 的 `resolveVodAuthKey()` 从 baseUrl 提取 `videoId`，带 `signFile('<videoId>.mp4')` 头请求 `/storage/video/<videoId>.mp4?definition=HD`，取 302 `Location` 里的 `auth_key=<到期时刻>-0-0-<md5>`（A 型，TTL 4h）；`handler.js` 由宿主注入 `resolveVod`，多清晰度并发换取，失败才回退 `?sign=` 并在 stream 描述标注 403 风险。三个入口（本地 / Vercel / CF Workers）均已注入。
+
+实测（12-24）：现取 `302` → 播放 `206 video/mp4 · x-oss-cdn-auth: success`，到期 = 现取 +4h；项目本地现签 `sign` 即可、无需 CDN 私钥，只需 `api.chinaaudiovisual.cn` 可达。证据链与参数见 [18](18-点播auth_key现取302修复路径.md)。
 
 ### 3.2 为什么直播只需一次轻量调度
 
@@ -104,7 +109,7 @@ vod 直链的 `?sign=` = `Base64(AES-ECB({"time":<ms>,"ip":"","vodFile":"<末段
 
 1. `GET /manifest.json` 返回 9 catalog、`resources=['catalog','meta','stream']`（search 为 catalog extra）。
 2. `GET /health` 回显出口 IP，确认是云出口还是本地出口。
-3. `GET /stream/series/<id>/1/1.json` 两次 URL 不同（现签生效）；拿 URL `Range: 0-1023` 应 `206 video/mp4`。
+3. `GET /stream/series/<id>/1/1.json` 返回带 `auth_key` 的 URL（12-24 起 B.9 现取生效，不再是 `?sign=`）；拿 URL `Range: 0-1023` 应 `206 video/mp4`。
 4. `GET /stream/series/<直播videoId>.json` 返回的 `auth_key` 首字段是**签发时刻**（≈刚刚），真实到期 = 签发 + 2h（2026-12-12 实测修正，见 [06 §2.4](06-认证时效与免刷新机制.md)）。
 5. 播放器侧配置可用 UA（见 [05](05-直播403诊断与App抓包协作.md)），否则 gehua 直播 403。
 

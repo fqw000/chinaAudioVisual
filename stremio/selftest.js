@@ -31,7 +31,10 @@ ok('VOD 现签每次不同', u1 !== u2);
 ok('VOD 现签去旧 sign', (u1.match(/sign=/g) || []).length === 1);
 ok('VOD 现签 time 递增', /"time":"2000"/.test(dec(new URL(u2).searchParams.get('sign'))));
 ok('双问号规范化', core.normalizeUrl('http://h/x?code=1?t=y') === 'http://h/x?code=1&t=y');
-ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=1797063590-0-0-abc') === (1797063590 + 7200) * 1000);
+ok('auth_key B 型到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=1797063590-a787349913024f28aa23a29d2c474e53-0-abc') === (1797063590 + 7200) * 1000);
+ok('auth_key A 型到期解析(首字段即到期)', core.expiryOf('http://h/x?auth_key=1797063590-0-0-abc') === 1797063590 * 1000);
+ok('isVodAuthKey 形态判定', core.isVodAuthKey('1797063590-0-0-abc') && !core.isVodAuthKey('1797063590-a787-0-abc'));
+ok('resolveVodAuthKey 已导出', typeof core.resolveVodAuthKey === 'function');
 
 // 3) 分层目录 + 四模块路由
 (async () => {
@@ -67,7 +70,8 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     const vid = md.videos[0];
     const st = await H.streamHandler('series', vid.id);
     ok('stream 返回 url/title/name', !!(st.streams[0] && st.streams[0].url && st.streams[0].title && st.streams[0].name));
-    ok('stream url 带新 sign', /[?&]sign=/.test(st.streams[0].url));
+    ok('未注入 resolveVod 时回退 ?sign=', /[?&]sign=/.test(st.streams[0].url));
+    ok('回退时描述标注 403 风险', /403/.test(st.streams[0].description || ''));
 
     ok('manifest types 含 movie', mf.types.includes('movie'), mf.types.join(','));
     const liveMovie = catalog.items.find((x) => x.catalog === 'cnav.live' && x.videos.some((v) => v.code));
@@ -149,6 +153,23 @@ ok('auth_key 到期解析(签发+2h)', core.expiryOf('http://h/x?auth_key=179706
     ok('多清晰度: 顺序HD>SD>LD', /HD/.test(qst.streams[0].title) && /SD/.test(qst.streams[1].title) && /LD/.test(qst.streams[2].title), qst.streams.map(s=>s.title).join(' | '));
     ok('多清晰度: 各档URL不同且带sign', new Set(qst.streams.map(s=>s.url.split('?')[0])).size === 3 && qst.streams.every(s=>/[?&]sign=/.test(s.url)));
     ok('qualityRank HD>SD>LD', qualityRank({definition:'HD'}) > qualityRank({definition:'SD'}) && qualityRank({definition:'SD'}) > qualityRank({definition:'LD'}));
+  }
+
+  // 3.1) 点播 B.9 现取（12-24 起，docs/18）：stub 验证现取分支与失败回退
+  {
+    const exp = Math.floor(Date.now() / 1000) + 14400;
+    const rcat = { items: [{ id: 'r1', type: 'movie', catalog: 'cnav.test', name: '现取测试',
+      videos: [{ id: 'r1e1', season: 1, episode: 1, baseUrl: 'https://vod.chinaaudiovisual.cn/0123456789abcdef0123456789abcdef/a-hd.mp4' }] }] };
+    const deps = (resolveVod) => ({ catalog: rcat, signVod: (b, ts) => core.vodStreamUrl(b, ts),
+      signFile: () => '', liveStreamUrl: async () => ({ status: 0 }), expiryOf: core.expiryOf, resolveVod });
+    const RH = createHandler(deps(async (u) => ({ url: u.split('?')[0] + `?auth_key=${exp}-0-0-abc`, status: 302 })));
+    const rst = await RH.streamHandler('series', 'r1__s1e1');
+    ok('现取分支返回 auth_key 且无 sign', /[?&]auth_key=/.test(rst.streams[0].url) && !/[?&]sign=/.test(rst.streams[0].url));
+    ok('现取分支标注到期时刻', /到期/.test(rst.streams[0].name || ''));
+    ok('现取分支描述含 B.9', /B\.9/.test(rst.streams[0].description || ''));
+    const FH = createHandler(deps(async () => ({ status: 0, error: 'stub-fail' })));
+    const fst = await FH.streamHandler('series', 'r1__s1e1');
+    ok('现取失败回退 ?sign= 并标注 403', /[?&]sign=/.test(fst.streams[0].url) && /403/.test(fst.streams[0].description || ''));
   }
 
   console.log(`\n自检 ${pass}/${pass + fail} 通过`);

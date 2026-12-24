@@ -156,17 +156,33 @@ curl -sS -L -X GET \
 ```
 
 > 现成的完整 vod curl（含已编码的正确 sign）见 `examples/curl-all-full.sh` 中 `[⑧ 播放 · 直连] vod 直连探测` 段，可直接复制复跑。
+>
+> ⚠️ **2026-12-24 起**：以上是 12-17 的历史 `?sign=` 形态，CDN 启用 `auth_key` 后会返回
+> `403 · x-tengine-error: denied by req auth: no url arg auth_key`。当前请经 §3.3 的 B.9 现取 302 换可播地址
+> （`python3 tools/refresh-vod-auth.py --url '<裸 vod 地址>'`，或 `node src/cnav-probe.js --export /tmp/vod --quiet`）；
+> 根因见 [16](16-点播403根因与CDN鉴权变更.md)，证据链见 [18](18-点播auth_key现取302修复路径.md)。
 
-### 3.3 点播镜像 `/storage/video/<id>.mp4`
+### 3.3 点播镜像 `/storage/video/<id>.mp4`（12-24 起 = auth_key 现取 302）
 
 ```bash
-curl -sS -L -X GET \
+# 不带 -L：只看 302 的 Location（现签 auth_key，TTL 4h）
+curl -sS -i -X GET \
   -H "sign: $(python3 src/cn_sign.py --file 467e2df6ba5240f2b4220d45682ae69a.mp4)" \
-  -H 'User-Agent: cnav-probe/2.0 (+node)' -H 'Range: bytes=0-1023' \
-  'https://api.chinaaudiovisual.cn/storage/video/467e2df6ba5240f2b4220d45682ae69a.mp4' \
-  -o /dev/null -w '%{http_code} %{content_type}\n'
-# → 206 Partial Content
+  -H 'User-Agent: aliplayer(appv=1.1.3(1)&av=7.2.0&av2=7.2.0_44961375&os=iOS&ov=16.2&dm=iPhone15,3)' \
+  -H 'Range: bytes=0-1023' \
+  'https://api.chinaaudiovisual.cn/storage/video/467e2df6ba5240f2b4220d45682ae69a.mp4?definition=HD'
+# → 302 · location: https://vod.chinaaudiovisual.cn/...-hd.mp4?auth_key=<到期时刻>-0-0-<md5>
+
+# 加 -L 跟随现签地址（Range 只取 1KB）
+curl -sS -L -X GET -o /dev/null -w '%{http_code} %{content_type}\n' \
+  -H "sign: $(python3 src/cn_sign.py --file 467e2df6ba5240f2b4220d45682ae69a.mp4)" \
+  -H 'Range: bytes=0-1023' \
+  'https://api.chinaaudiovisual.cn/storage/video/467e2df6ba5240f2b4220d45682ae69a.mp4?definition=HD'
+# → 206 video/mp4（x-oss-cdn-auth: success）
 ```
+
+> 12-17 及以前该接口直接返回 `206 Partial Content`；12-24 起 CDN 强制 `auth_key`，改为 302 现签（TTL 14400s = 4h）。
+> `sign` 头**必需**（不带 → 403），`?definition=LD/SD/HD` 可选档（默认 SD），设备头非必需。全站 `/storage/*` 图片也是同一现签层。
 
 ---
 
@@ -290,8 +306,9 @@ curl -sS -L 'https://api.chinaaudiovisual.cn/storage/geHuaLive?code=27748' \
   -H 'User-Agent: VLC/3.0.20' -H "sign: $SIGN" -H 'version: 1.1.4'
 # → 302 → http://audiovisual.vsd.gehua.net.cn/live/CCTV1HD_1200.m3u8?...auth_key=<新时刻>
 
-# 影视：拿无 sign 的 baseUrl，用当前毫秒现算 ?sign=（零网络）
-python3 src/cn_sign.py --vod '9455e75e...-hd.mp4'   # → 新的 sign，拼到 ?sign=
+# 影视（12-24 起）：拿 baseUrl 提取 videoId，经 B.9 现取 302 换 auth_key
+python3 tools/refresh-vod-auth.py --url '<裸 vod 地址>' --definition HD   # → 302 Location 里的现签 auth_key
+# 12-24 前是纯本地现算 ?sign=（python3 src/cn_sign.py --vod '<末段>'），该形态现在一律 403
 ```
 
 addon 把这两个结果作为 Stremio `stream` 返回给播放器，播放器从自己 IP 拉流。出口 IP 实测与部署见 [07-Stremio-Addon-现签方案](07-Stremio-Addon-现签方案.md)，实现见 [stremio/README.md](../stremio/README.md)。

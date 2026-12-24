@@ -10,6 +10,9 @@
   只要看到这一行，就不是 UA 黑名单、不是 auth_key 过期、不是出口 IP 被拦，
   而是 URL 里根本没有 CDN 要求的 auth_key 参数；本地 AES 现签的 ?sign= 无效。
 
+修复（2026-12-24 起）：探针 --export 默认经 /storage/video/<vid>.mp4 现取 302
+  换服务端现签 auth_key（见 docs/18）；本工具用于判定单条/抽样地址的拒绝原因。
+
 用法：
   python3 tools/diagnose-vod-auth.py <URL>
   python3 tools/diagnose-vod-auth.py --playlist out/vod.m3u8 --sample 5
@@ -130,17 +133,18 @@ def main():
         print("""
 结论：CDN 强制 auth_key URL 鉴权。
   · 不是 UA 黑名单、不是 auth_key 过期、不是出口 IP 白名单、不是 ?sign= 时效；
-  · 只有 API 在 playURL 里直接下发 auth_key 的地址可播（响应头 x-oss-cdn-auth: success）；
   · 本地 AES 现签的 ?sign= 与 sign 请求头都不是 CDN 认可的凭证；
-  · 修复/排障见 docs/16-点播403根因与CDN鉴权变更.md、docs/17-App真实拉流抓包复核-2026-12-24.md；
-  · 重跑 --export 会自动探测并过滤无 auth_key 的裸地址，避免整表 403。
+  · 服务端现签地址可播（响应头 x-oss-cdn-auth: success），A 型 <到期>-0-0-<md5>，TTL 4h；
+  · 修复/排障见 docs/16-点播403根因与CDN鉴权变更.md、docs/18-点播auth_key现取302修复路径.md；
+  · 探针 --export 默认已经 B.9 /storage/video/<vid>.mp4 现取 302 换取现签地址（无需 CDN 私钥），
+    重跑 --export 即可恢复全量可播；--no-refresh-vod 才回退到只过滤裸地址。
 """)
         return 2
     if tally.get("BAD_MD5") or tally.get("BAD_AUTH_KEY"):
         print("""
 结论：auth_key 存在但签名/格式不合法（invalid md5hash / invalid url arg auth_key）。
-  · A 型 md5 依赖 CDN 私钥，本地无法为存量裸地址补签；
-  · 只有 API 在 playURL 里直接下发的 auth_key 才有效，见 docs/16、docs/17。
+  · A 型 md5 依赖 CDN 私钥，本地无法伪造；但服务端 B.9 现取通道不依赖私钥；
+  · 重跑 --export 会重新现签；单条复核 tools/refresh-vod-auth.py --url <裸地址>，见 docs/18。
 """)
         return 3
     if tally.get("OK"):

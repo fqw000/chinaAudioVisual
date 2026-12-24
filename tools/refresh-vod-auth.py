@@ -2,6 +2,10 @@
 # -*- coding: utf-8 -*-
 """点播 auth_key 现取：把 m3u8 里失效的 ?sign= 裸地址换成 API 现签的可播地址。
 
+2026-12-24 起该功能已内建进 src/cnav-probe.js 的 --export 主流程（默认开启，
+--refresh-definition/-workers/-limit 可调，--no-refresh-vod 关闭）；本工具保留作
+独立批量刷新/单条调试通道，例如对已有的 out/*.m3u8 就地换签。
+
 2026-12-24 起 vod.chinaaudiovisual.cn 启用阿里云 CDN/OSS 的 auth_key URL 鉴权，
 本地 AES 现签的 ?sign= 一律 403 no url arg auth_key。但服务端提供了现取通道：
 
@@ -64,7 +68,7 @@ def sign_file(filename, ts=None):
     return base64.b64encode(AES.new(KEY, AES.MODE_ECB).encrypt(pad(plain.encode(), 16))).decode()
 
 
-def resolve(video_id, definition="SD", timeout=15, retries=2):
+def resolve(video_id, definition="HD", timeout=15, retries=2):
     """经 /storage/video/<vid>.mp4 换取带 auth_key 的 302 Location。"""
     url = "%s/storage/video/%s.mp4" % (API, video_id)
     if definition:
@@ -109,8 +113,8 @@ def main():
     ap.add_argument("--playlist", help="输入 m3u8/文本，保留非 URL 行，只替换点播地址")
     ap.add_argument("--url", help="单条裸地址调试")
     ap.add_argument("--out", help="输出文件（默认 <playlist>.refreshed.m3u8）")
-    ap.add_argument("--definition", default="SD", choices=["LD", "SD", "HD"],
-                    help="清晰度档位，默认 SD（与 App 默认一致）")
+    ap.add_argument("--definition", default="HD", choices=["LD", "SD", "HD"],
+                    help="清晰度档位，默认 HD（与 cnav-probe.js --export 默认一致；全量 HD 实测 10088/10088）")
     ap.add_argument("--limit", type=int, default=0, help="只处理前 N 条（0=全部）")
     ap.add_argument("--workers", type=int, default=8, help="并发数（默认 8）")
     ap.add_argument("--timeout", type=int, default=15)

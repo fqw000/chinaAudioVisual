@@ -3,20 +3,25 @@
 > 完整权威文档见 **[`docs/08-Stremio-Addon-完整使用说明.md`](../docs/08-Stremio-Addon-完整使用说明.md)**（设计评估 / 四模块 API / 字段表 / 部署 / 验证清单）。
 > 背景：[`docs/07`](../docs/07-Stremio-Addon-现签方案.md)（出口 IP 实测）｜[`docs/06`](../docs/06-认证时效与免刷新机制.md)｜[`docs/05`](../docs/05-直播403诊断与App抓包协作.md)（直播 UA）。
 
-状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视现签 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **47/47** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
+状态：**可运行**。四模块（catalog / search / meta / stream）全部实现；本地端到端验证：影视 B.9 现取 `206 video/mp4`、直播现取带**新 auth_key**、search 命中、meta 分集；离线自检 **55/55** 通过。真实海报/简介等 meta 富化为可选增强，见 [docs/09](../docs/09-Meta富化方案-IMDb与TMDB.md)。
 
 ## 核心原理
 
-静态 `out/*.m3u8` 会过期（直播 auth_key 几十分钟、vod sign 数小时）。addon 把 App 的「开播现取」逻辑搬到服务端，在用户点播那一刻现签/现取：
+静态 `out/*.m3u8` 会过期（直播 auth_key 几十分钟、点播 A 型 auth_key 4h）。addon 把 App 的「开播现取」逻辑搬到服务端，在用户点播那一刻现签/现取：
 
 | 类型 | 点播时 addon 做什么 | 网络 |
 | --- | --- | --- |
-| 影视 VOD | 拿 baseUrl 现算 `?sign=` | **零网络**（纯 AES） |
+| 影视 VOD | 拿 baseUrl 提取 `videoId`，现调 `/storage/video/<videoId>.mp4?definition=HD` 带 `sign` 头 → 302 取服务端现签 `auth_key=<到期>-0-0-<md5>`（A 型，TTL 4h） | 仅 `api.chinaaudiovisual.cn` |
 | 直播 | 拿 code 现调 `/storage/geHuaLive` → 302 到新 auth_key m3u8 | 仅 `api.chinaaudiovisual.cn` |
+
+> ⚠️ **2026-12-24 变更**：点播 CDN 启用 `auth_key` URL 鉴权后，旧的「纯 AES 零网络现算 `?sign=`」一律 403，
+> 已由 `lib/cnav-core.js` 的 `resolveVodAuthKey()` + `lib/handler.js` 的 `resolveVod` 注入替换；
+> 现取失败才回退 `?sign=` 并在 stream 描述里标注 403 风险。根因见 [docs/16](../docs/16-点播403根因与CDN鉴权变更.md)、
+> 现取证据链见 [docs/18](../docs/18-点播auth_key现取302修复路径.md)。
 
 关键点：**addon 自己从不拉流**，视频由 Stremio 从用户自己的 IP 拉——云端部署只需 API 域名可达。详见 [07](../docs/07-Stremio-Addon-现签方案.md)。
 
-> **直播排障**：若直播提示「现取失败」或播放器 403，先在你部署 addon 的机器上跑 `node stremio/diagnose-live.js`（一键诊断出口 IP / 现取 / UA 三层）。最新结论（含「点播正常但直播 403」的三层根因、auth_key 为何过期、UA 白名单的作用边界）见 **[docs/10](../docs/10-直播现取403根因与UA真相.md)**。简短版：① 直播现取走 `api.chinaaudiovisual.cn/storage/geHuaLive`，其 WAF 会挡**云机房 IP（腾讯云/阿里云）与海外 IP**，需大陆家宽/移动原生 IP；② CDN 拉流的 UA 黑名单已按官方规范用 `behaviorHints.proxyHeaders.request.User-Agent`（值 `VLC/3.0.20 LibVLC/3.0.20`）自动注入解决，`notWebReady:true`，用户无需手动配 UA（Web 版 Stremio 需改用桌面/移动客户端）；③ VOD 是纯签名零网络，故任何出口都正常。
+> **直播排障**：若直播提示「现取失败」或播放器 403，先在你部署 addon 的机器上跑 `node stremio/diagnose-live.js`（一键诊断出口 IP / 现取 / UA 三层）。最新结论（含「点播正常但直播 403」的三层根因、auth_key 为何过期、UA 白名单的作用边界）见 **[docs/10](../docs/10-直播现取403根因与UA真相.md)**。简短版：① 直播现取走 `api.chinaaudiovisual.cn/storage/geHuaLive`，其 WAF 会挡**云机房 IP（腾讯云/阿里云）与海外 IP**，需大陆家宽/移动原生 IP；② CDN 拉流的 UA 黑名单已按官方规范用 `behaviorHints.proxyHeaders.request.User-Agent`（值 `VLC/3.0.20 LibVLC/3.0.20`）自动注入解决，`notWebReady:true`，用户无需手动配 UA（Web 版 Stremio 需改用桌面/移动客户端）；③ 点播 12-24 起改为经 B.9 现取 302 换 `auth_key`（TTL 4h），只需 `api.chinaaudiovisual.cn` 可达，云端出口同样适用；见 [docs/18](../docs/18-点播auth_key现取302修复路径.md)。
 
 ## 目录分层（v3：9 catalog，直播 movie 平铺 + 影视展开）
 
@@ -59,7 +64,7 @@ node stremio/build-catalog.js --probe /workspace/cnav-probe-full.json --token TO
 TMDB_API_KEY=你的key node stremio/enrich-meta.js
 node stremio/fetch-covers.js --probe /workspace/cnav-probe-full.json   # 大栏目若500: --only 27,29 --size 50 --merge
 node stremio/apply-covers.js
-node stremio/selftest.js                    # 47/47
+node stremio/selftest.js                    # 55/55
 ```
 
 部署 Vercel：`cd stremio && vercel`；CF Workers：`cd stremio && npx wrangler deploy`。三入口共用 `lib/handler.js`，四模块行为一致。
@@ -84,7 +89,7 @@ stremio/
 ├── logo-curl.js          生成台标接口现签 curl：`node stremio/logo-curl.js --exec`（sign/token 短时效）
 ├── meta-cache.json       文字富化缓存（生成物，可删重跑）
 ├── catalog.enriched.json 最终富化目录（3182/3185 真实图；存在则入口优先加载）
-├── selftest.js           离线自检（47/47）
+├── selftest.js           离线自检（55/55）
 ├── vercel.json / wrangler.toml
 └── README.md             本文件
 ```

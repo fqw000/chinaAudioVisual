@@ -8,12 +8,14 @@
  * 这样三个入口共用同一套路由与元数据构建逻辑，不会彼此漂移。
  *
  * 用法：
- *   const route = createHandler({ catalog, signVod, signFile, liveStreamUrl, expiryOf, exitIp });
+ *   const route = createHandler({ catalog, signVod, signFile, liveStreamUrl, expiryOf, exitIp, resolveVod });
  *   const { status, body } = await route(pathname);   // body 已是可 JSON.stringify 的对象
+ * resolveVod（12-24 起）为可选异步现取函数：点播 CDN 强制 auth_key，需经 B.9 现取 302
+ * 换服务端现签地址；不注入或现取失败时回退旧的 ?sign=（当前会 403，见 docs/18）。
  */
 'use strict';
 
-const VOD_TTL_MS = 6 * 3600 * 1000;
+const VOD_TTL_MS = 4 * 3600 * 1000;   // B.9 现签 A 型 auth_key TTL 实测 14400s
 
 /**
  * 直播拉流用的 UA：gehua CDN 对含 mozilla/chrome/lavf/tivimate 等的 UA 返回
@@ -95,6 +97,7 @@ const esc = (s) => String(s == null ? '' : s);
 function createHandler(deps) {
   const {
     catalog, signVod, signFile, liveStreamUrl, expiryOf, exitIp,
+    resolveVod = null,          // async (baseUrl) => {url,status} | {status,error}，见 docs/18
     streamUA = DEFAULT_STREAM_UA,
     name = '中国视听 (CNTV)', version = '2.0.0',
   } = deps;
@@ -287,37 +290,52 @@ function createHandler(deps) {
       return { streams: [] };
     }
 
-    // 影视：纯签名，零网络。若构建期注入了 qualities（aliVodInfo.playInfos 全档），
-    // 则为每个清晰度各出一 stream，高清排前；否则回退单条 baseUrl（旧行为）。
+    // 影视：12-24 起点播 CDN 强制 auth_key，优先经 B.9 现取 302 换可播地址（见 docs/18）；
+    // 宿主未注入 resolveVod 或现取失败时回退旧的 ?sign=（当前会 403，标题/描述明确标注）。
+    // 若构建期注入了 qualities（aliVodInfo.playInfos 全档），为每个清晰度各出一 stream，高清排前。
     const v = video || (item.videos || [])[0];
     if (!v) return { streams: [] };
+    const resolve = async (u) => {
+      if (!resolveVod) return { url: u, ok: false };
+      try {
+        const r = await resolveVod(u);
+        if (r && r.url && /[?&]auth_key=/.test(r.url)) {
+          return { url: r.url, ok: true, exp: expiryOf ? expiryOf(r.url) : 0 };
+        }
+      } catch (_) { /* 回退到 ?sign= */ }
+      return { url: u, ok: false };
+    };
+    const expNote = (r) => r.exp ? ` · ${fmtClock(r.exp)} 到期` : '';
+    const descNote = (r) => r.ok ? ' · B.9 现取 auth_key（TTL 4h）'
+      : ' · ⚠️ 现取不可用，此 ?sign= 地址当前会 403（见 docs/18）';
     const qualities = Array.isArray(v.qualities) && v.qualities.length
       ? v.qualities.slice().sort((a, b) => qualityRank(b) - qualityRank(a))
       : null;
     const metaLine = `${item.genre || ''} · ${[v.dur ? '时长 ' + v.dur : '', v.size ? '大小 ' + v.size : ''].filter(Boolean).join(' · ')}`.trim();
     if (qualities) {
       const baseLabel = epLabel || item.name;
-      return { streams: qualities.map((q, i) => {
-        const u = signVod(q.url, now);
+      const list = await Promise.all(qualities.map(async (q, i) => {
+        const r = await resolve(signVod(q.url, now));
         return {
-          url: u,
-          title: `中国视听 · ${qualityLabel(q)}`,
-          name: `${baseLabel} · ${qualityLabel(q)}${i === 0 ? ' · 高清优先' : ''}`,
-          description: metaLine,
-          behaviorHints: behaviorHintsFor(u),
+          url: r.url,
+          title: `中国视听 · ${qualityLabel(q)}${r.ok ? '（现取 auth_key）' : ''}`,
+          name: `${baseLabel} · ${qualityLabel(q)}${i === 0 ? ' · 高清优先' : ''}${expNote(r)}`,
+          description: metaLine + descNote(r),
+          behaviorHints: behaviorHintsFor(r.url),
         };
-      }) };
+      }));
+      return { streams: list };
     }
     const base = v.baseUrl;
     if (!base) return { streams: [] };
-    const url = signVod(base, now);
+    const r = await resolve(signVod(base, now));
     return { streams: [{
-      url,
-      title: '中国视听 · 现签',
-      name: epLabel ? `${epLabel} · 现签` : `${item.name} · 现签`,
-      description: metaLine,
+      url: r.url,
+      title: r.ok ? '中国视听 · 现取 auth_key' : '中国视听 · 现签（可能 403）',
+      name: `${epLabel || item.name}${r.ok ? ' · 现取' : ' · 现签'}${expNote(r)}`,
+      description: metaLine + descNote(r),
       // VOD 为 https mp4，按规范 notWebReady:false 即可；无需注入 UA（VOD 无 UA 限制）
-      behaviorHints: behaviorHintsFor(url),
+      behaviorHints: behaviorHintsFor(r.url),
     }] };
   }
 
