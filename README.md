@@ -127,7 +127,7 @@ node src/cnav-probe.js --all --no-play --export-only vod --export /tmp/cnav-vod
 | 文件 | 条目数 | 更新时间 | 预计失效 | 可用状态 |
 | --- | --- | --- | --- | --- |
 | `out/live.m3u8` | 39 条直播 | 2026-12-24 13:45:18 | 2026-12-24 14:17:25 | ⏳ 见文件头时效，过期重导 |
-| `out/vod.m3u8` | 8505 条（含分组） | 2026-12-26 16:04:32 | 2026-12-26 19:53:11 | ⏳ 见文件头时效，过期重导 |
+| `out/vod.m3u8` | 8505 条（含分组） | 2026-12-26 16:26:53 | 2026-12-26 20:16:08 | ⏳ 见文件头时效，过期重导 |
 
 > 直播最短有效期为腾讯云 CSS 约 1 小时（`txTime`，签发 +1h）、gehua 约 2 小时；文件头的 6 小时只是保守标注。 上表由 workflow 更新：**每小时 11/41 分两次错峰跑轻量认证刷新**（`--auth-refresh`，只换 URL 的 `auth_key`，几分钟），**每周日 03:23 UTC 跑一次全量 `--export` 重采**；分类实测见 [docs/15](docs/15-播放地址真实有效期与刷新机制.md)。 ⚠️ **2026-12-24 起**：点播 CDN 强制 `auth_key`（`x-tengine-error: no url arg auth_key`），裸 `?sign=` 一律 403；B.9 `/storage/video/<vid>.mp4` 现取 302 换服务端现签 `auth_key`（TTL 4h）已内建在 `--export` 与 `--auth-refresh` 两条路径，高频刷新无需额外步骤；`--no-refresh-vod` 才回退到过滤模式。 判定用 `tools/diagnose-vod-auth.py`，独立批量工具 `tools/refresh-vod-auth.py`；详见 [docs/16](docs/16-点播403根因与CDN鉴权变更.md)、[docs/18](docs/18-点播auth_key现取302修复路径.md)、[docs/19](docs/19-刷新分层与轻量认证刷新.md)。
 <!-- STATUS:END -->
